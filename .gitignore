@@ -1,0 +1,35 @@
+__pycache__/
+*.py[cod]
+.venv/
+.runtime/
+.pytest_cache/
+.ruff_cache/
+dist/
+*.sqlite3*
+*.log
+*.tar
+*.tar.gz
+*.bundle
+.env
+
+# Local environment
+.venv/
+.runtime/
+.ruff_cache/
+.serena/
+__pycache__/
+*.pyc
+.env
+.env.*
+*.log
+
+# Generated builds
+dist/
+*.tar.gz
+*.tar.gz.sha256
+
+# Research and extracted files
+extracted/
+diff_candidates/
+astra_live/
+before.json

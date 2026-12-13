@@ -1,0 +1,39 @@
+#!/bin/sh
+# SoberPro 2.0 · put this file beside the matching Linux archive.
+set -eu
+base=$(CDPATH='' cd -P -- "$(dirname -- "$0")" && pwd)
+python=${PYTHON:-python3}
+if ! command -v "$python" >/dev/null 2>&1; then
+    echo "SoberPro wymaga Pythona 3.10+ z SQLite." >&2
+    exit 1
+fi
+exec "$python" -I -B - "$base/@ARCHIVE@" "$@" <<'PY'
+import hashlib
+import io
+from pathlib import Path
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+if sys.version_info < (3, 10):
+    sys.exit("SoberPro wymaga Pythona 3.10+.")
+source = Path(sys.argv[1])
+if not source.is_file():
+    sys.exit(f"Umieść {source.name} obok instalatora.")
+with source.open("rb") as stream:
+    payload = stream.read(@SIZE@ + 1)
+if hashlib.sha256(payload).hexdigest() != "@SHA256@":
+    sys.exit("Błędna suma SHA-256. Pobierz zgodną parę plików wydania.")
+with tempfile.TemporaryDirectory(prefix="soberpro-") as work:
+    root = Path(work) / "SoberPro"
+    with tarfile.open(fileobj=io.BytesIO(payload), mode="r:") as archive:
+        for member in archive:
+            path = Path(work) / member.name
+            if not member.isfile() or not path.is_relative_to(root) or ".." in path.parts:
+                sys.exit("Nieprawidłowa zawartość archiwum.")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with archive.extractfile(member) as content, path.open("xb") as target:
+                target.write(content.read())
+    sys.exit(subprocess.call(["sh", str(root / "install.sh"), *sys.argv[2:]]))
+PY

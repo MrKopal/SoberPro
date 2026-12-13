@@ -1,0 +1,241 @@
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication
+
+from soberpro.launcher import APP_ID, SessionManager, launch_arguments
+from soberpro.roblox import join_url
+from soberpro.switching import ExitWatch, Instance
+from soberpro.tracking import Visit
+
+PROCESS = subprocess.Popen
+APP = QApplication.instance() or QApplication([])
+JOB = "12345678-0012-3456-7890-123456789abc"
+URL = join_url(101, JOB)
+OLD = APP_ID + "\t1000\t1234\t1235"
+NEW = APP_ID + "\t1001\t1236\t1237"
+
+
+class SwitchingTests(unittest.TestCase):
+    def setUp(self):
+        for context in (
+            patch.dict(os.environ, DISPLAY=":test"),
+            patch("shutil.which", return_value="flatpak"),
+        ):
+            context.start()
+            self.addCleanup(context.stop)
+        self.x = Mock(alive=True, xwayland=True)
+        self.x.games.return_value = [Mock(xid=70)]
+        self.output = OLD
+        self.backend = Mock(requires_restart=True)
+        self.manager = SessionManager(self.x, backend=self.backend)
+        self.manager.can_observe = True
+        self.addCleanup(self.manager.cancel)
+        self.manager.query = self.query
+        self.prompt = Mock()
+        self.manager.consent_requested.connect(self.prompt)
+        self.messages = []
+        self.manager.status.connect(self.messages.append)
+        self.finished = []
+        self.manager.finished.connect(self.finished.append)
+        self.child = Mock()
+        self.child.poll.return_value = None
+        popen = patch("soberpro.launcher.subprocess.Popen", return_value=self.child)
+        self.spawn = popen.start()
+        self.addCleanup(popen.stop)
+
+    def query(self, args, callback):
+        callback(0, APP_ID + "\tuser" if args[0] == "list" else self.output)
+
+    def empty(self):
+        self.output = ""
+        self.x.games.return_value = []
+
+    def warm(self):
+        self.manager.start(URL, internal=True)
+        self.assertEqual(self.manager.phase, "consent")
+        self.prompt.assert_called_once()
+        self.manager.authorise(True)
+        self.backend.begin.assert_called_once()
+        request, instance, xid, ready, failed = self.backend.begin.call_args.args
+        self.assertEqual(request.uri, URL)
+        self.assertEqual(instance, Instance("1000", 1234, 1235))
+        self.assertEqual(xid, 70)
+        self.spawn.assert_not_called()
+        return ready, failed
+
+    def test_restart_exact_and_busy_through_log(self):
+        ready, _ = self.warm()
+        self.manager.start(join_url(77))
+        self.empty()
+        ready()
+        self.assertEqual(self.spawn.call_args.args[0], ["flatpak", *launch_arguments(URL)])
+        self.x.games.return_value = [Mock(xid=71)]
+        self.manager.verify()
+        self.manager.start(URL, internal=True)
+        self.spawn.assert_called_once()
+        self.assertTrue(self.manager.busy)
+        self.assertEqual(self.finished, [])
+        self.manager.observed(Visit(101, JOB), 1234)
+        self.assertTrue(self.manager.busy)
+        self.manager.observed(Visit(101, JOB), self.child.pid)
+        self.assertEqual(self.finished, [True])
+        self.assertEqual(len(self.manager.timing), 3)
+
+    def test_cold_launch_and_failed_child(self):
+        self.empty()
+        self.child.poll.return_value = 17
+        self.child.returncode = 17
+        self.manager.start(URL, internal=True)
+        self.assertEqual(self.spawn.call_args.args[0], ["flatpak", *launch_arguments(URL)])
+        self.backend.begin.assert_not_called()
+        self.assertEqual(self.finished, [False])
+
+    def test_spawn_exception_after_verified_exit(self):
+        ready, _ = self.warm()
+        self.empty()
+        self.spawn.side_effect = OSError("no flatpak")
+        ready()
+        self.assertFalse(self.manager.busy)
+        self.assertEqual(self.finished, [False])
+        self.spawn.assert_called_once()
+
+    def test_config_cannot_overlap_running_client(self):
+        self.manager.start(config=True)
+        self.assertEqual(self.finished, [False])
+        self.spawn.assert_not_called()
+        self.backend.begin.assert_not_called()
+
+    def test_exit_zero_is_not_a_join(self):
+        self.empty()
+        self.child.poll.return_value = 0
+        self.manager.start(URL)
+        self.manager.deadline = 1
+        self.manager.verify()
+        self.assertEqual(self.finished, [False])
+
+    def test_consent_rejected_no_action(self):
+        self.manager.start(URL)
+        self.manager.authorise(False)
+        self.backend.begin.assert_not_called()
+        self.spawn.assert_not_called()
+        self.assertEqual(self.finished, [False])
+
+    def test_auto_does_not_close_from_external_handler(self):
+        self.manager.automatic = True
+        self.manager.start(URL)
+        self.prompt.assert_called_once()
+        self.manager.cancel()
+        self.manager.start(URL, internal=True)
+        self.backend.begin.assert_called_once()
+        self.spawn.assert_not_called()
+
+    def test_instance_changed_during_prompt(self):
+        self.manager.start(URL)
+        self.output = NEW
+        self.manager.authorise(True)
+        self.backend.begin.assert_not_called()
+        self.spawn.assert_not_called()
+
+    def test_new_instance_during_shutdown(self):
+        ready, _ = self.warm()
+        self.output = NEW
+        ready()
+        self.assertEqual(self.finished, [False])
+        self.spawn.assert_not_called()
+
+    def test_cancel_stale_queries_and_exit(self):
+        ready, _ = self.warm()
+        self.manager.cancel()
+        self.empty()
+        self.manager.query = Mock()
+        self.manager.start(URL)
+        ready()
+        callback = self.manager.query.call_args.args[1]
+        self.manager.cancel()
+        callback(0, APP_ID + "\tuser")
+        self.manager.query.assert_called_once()
+        self.spawn.assert_not_called()
+
+    def test_timeout_and_failure_never_kill(self):
+        ready, failed = self.warm()
+        failed("Timeout")
+        self.empty()
+        ready()
+        self.assertEqual(self.finished, [False])
+        self.spawn.assert_not_called()
+        self.child.kill.assert_not_called()
+
+    def test_close_rejection_and_frozen_client(self):
+        from soberpro.switching import RestartBackend
+
+        manager = self.manager
+        manager.backend = RestartBackend(self.x, manager)
+        manager.automatic = True
+        with patch("soberpro.switching.ExitWatch") as watch:
+            self.x.request_close.return_value = False
+            manager.start(URL, internal=True)
+            self.assertEqual(self.finished, [False])
+            self.x.request_close.return_value = True
+            manager.start(URL, internal=True)
+            self.assertTrue(manager.busy)
+            manager.backend.expired()
+            self.assertEqual(self.finished, [False, False])
+            watch.return_value.close.assert_called()
+        self.spawn.assert_not_called()
+
+    def test_true_forwarding_backend_never_spawns(self):
+        self.backend.requires_restart = False
+        self.manager.start(URL)
+        self.prompt.assert_not_called()
+        self.backend.begin.call_args.args[3]()
+        self.manager.observed(Visit(101, JOB))
+        self.assertEqual(self.finished, [True])
+        self.spawn.assert_not_called()
+
+    def test_invalid_target_cannot_close_game(self):
+        self.manager.automatic = True
+        self.manager.start(URL + "&more", internal=True)
+        self.assertEqual(self.finished, [False])
+        self.spawn.assert_not_called()
+        self.backend.begin.assert_not_called()
+
+    def test_shared_lock(self):
+        with tempfile.TemporaryDirectory() as d:
+            first, second = [SessionManager(self.x, Path(d) / "session.lock") for _ in range(2)]
+            first.query = Mock()
+            second.query = Mock()
+            first.start(URL)
+            second.start(URL)
+            second.query.assert_not_called()
+            first.cancel()
+            second.start(URL)
+            second.query.assert_called_once()
+            second.cancel()
+
+    def test_waits_for_both_real_processes(self):
+        args = [sys.executable, "-c", "import sys; sys.stdin.read()"]
+        with (
+            PROCESS(args, stdin=subprocess.PIPE) as one,
+            PROCESS(args, stdin=subprocess.PIPE) as two,
+        ):
+            ready = Mock()
+            watch = ExitWatch(Instance("1", one.pid, two.pid), ready, self.manager)
+            try:
+                one.stdin.close()
+                one.wait(timeout=3)
+                QTest.qWait(50)
+                ready.assert_not_called()
+                two.stdin.close()
+                two.wait(timeout=3)
+                QTest.qWait(50)
+                ready.assert_called_once()
+            finally:
+                watch.close()
