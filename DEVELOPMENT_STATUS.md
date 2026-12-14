@@ -53,3 +53,4 @@ Obie listy znajomych zwróciły HTTP 403. Na 97 testów tej gałęzi wszystkie p
 Potwierdzono anonimowy odczyt publicznego profilu, statusu i awatara.
 Faktyczne dołączenie do znajomego pozostaje niezweryfikowane.
 - 13. Na develop weryfikowane są filtry i panel, bez integracji kontaktów i bez instalacji na pulpicie. Stabilne wydanie pozostaje v2.1.1.
+- 13. Panel w MM2 widoczny. Ręczny wybór utracił potwierdzenie, poprawnie zablokowano zamknięcie. Nowy test wykazał, że automatyczny wybór wymaga odświeżenia całej strony przed losowaniem. Po poprawce 93/93 PASS. Przed próbą rzeczywistego automatycznego wyboru z panelu.

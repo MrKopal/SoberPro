@@ -121,6 +121,28 @@ class QuickTests(unittest.TestCase):
         self.assertEqual(b.filters().low, 2)
         self.assertEqual([x.job for x in b.eligible()], [JOB])
 
+    def test_moving_page_hop_selects_from_fresh_matches_only(self):
+        new = Server("32345678-0012-3456-7890-123456789abc", 2, 40)
+        self.p.browse("exact")
+        self.wait()
+        b = self.p.browser
+        self.s.api.servers.return_value = ([Server(JOB, 2, 40), new], "")
+        b.join.click()
+        self.wait()
+        self.launcher.start.assert_called_once_with(join_url(10, new.job), internal=True)
+        self.assertNotIn(OTHER, b.scan.rows)
+
+    def test_manual_job_is_never_replaced_on_page_change(self):
+        new = Server("32345678-0012-3456-7890-123456789abc", 2, 40)
+        self.p.browse("exact")
+        self.wait()
+        b = self.p.browser
+        self.s.api.servers.return_value = ([new], "")
+        b.verify(b.eligible()[0])
+        self.wait()
+        self.launcher.start.assert_not_called()
+        self.assertNotIn(OTHER, b.scan.rows)
+
     def test_population_changes_and_dismiss_during_preflight(self):
         self.p.browse("exact")
         self.wait()

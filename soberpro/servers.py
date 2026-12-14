@@ -189,7 +189,7 @@ class Scan:
 
         self.submit(cursor, fresh, received)
 
-    def verify(self, job, ready):
+    def verify(self, job, ready, *, select=None):
         if self.state == "checking" or job not in self.sources:
             return
         self.stop.set()
@@ -201,12 +201,15 @@ class Scan:
 
         def checked(rows, _token):
             self.state = "paused" if previous == "search" and self.cursor else previous
-            self.rows.pop(job, None)
+            # Replace the complete page. Other jobs can disappear or move too.
+            for old, origin in list(self.sources.items()):
+                if origin == source:
+                    del self.sources[old], self.loaded[old], self.rows[old]
             for row in rows:
                 self.rows[row.job] = row
                 self.sources[row.job] = source
                 self.loaded[row.job] = time.monotonic()
             self.changed()
-            ready(self.rows.get(job))
+            ready(select(rows) if select else self.rows.get(job))
 
         self.submit(source, True, checked)

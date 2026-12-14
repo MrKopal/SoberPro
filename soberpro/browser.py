@@ -248,13 +248,24 @@ class Browser(QWidget):
             self.strategy if hop else "random",
         )
         if selected:
-            self.verify(selected, hop)
+            # A strategy selects a page first. Only the refreshed page determines
+            # the final job. A click on a specific row never uses this selector.
+            def select_fresh(rows):
+                eligible = set(self.eligible())
+                return choose(
+                    [row for row in rows if row in eligible],
+                    current if hop else None,
+                    self.recent(),
+                    self.strategy if hop else "random",
+                )
+
+            self.verify(selected, hop, select=select_fresh)
         else:
             self.detail.setText(
                 "Brak wolnego dopasowania w wynikach. Zmień filtr lub skanuj dalej."
             )
 
-    def verify(self, selected, hop=False):
+    def verify(self, selected, hop=False, *, select=None):
         if self.s.launcher.busy or self.scan.state == "checking":
             return
         generation = self.s.launcher.generation
@@ -284,7 +295,7 @@ class Browser(QWidget):
         elif self.filters().mode == "all":
             ready(self.scan.rows[selected.job])
         else:
-            self.scan.verify(selected.job, ready)
+            self.scan.verify(selected.job, ready, select=select)
 
     def render(self):
         scan = self.scan
