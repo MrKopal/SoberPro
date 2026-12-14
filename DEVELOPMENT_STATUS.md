@@ -34,3 +34,14 @@ Nie ma otwartych błędów krytycznych w wykonanych testach. Rola Sheriff,
 fizyczne skróty w grze, Void i labwc pozostają do weryfikacji.
 Bieżące informacje po publikacji znajdziesz na gałęzi develop.
 - 8. Instalacja i pulpit PASS. Następny krok to weryfikacja uprawnień, publikacja main i tagu v2.1.1 w prywatnym repozytorium oraz sprawdzenie plików wydania.
+
+## Publikacja i rozwój
+
+9. Stabilne wydanie zainstalowane i opublikowane na https://github.com/MrKopal/SoberPro
+przez lokalne gh konta MrKopal. Repozytorium pozostaje PRIVATE.
+https://github.com/MrKopal/SoberPro/releases/tag/v2.1.1
+main i v2.1.1 wskazują d44fdae42e48c9e3cad95eedb45cf04348608ad8.
+Wszystkie cztery pobrane pliki identyczne bajtowo, tar.gz ma 230394 bajty.
+SHA-256 e17675ccc0c599dbb34488684fa0a545f25dfe4a52cc079cc5fa45e459bfda78.
+Gałąź domyślna school-work pozostała bez zmian. Rozwój jest oddzielony od instalacji.
+- 9. Na develop przygotowano punkt wznowienia. Następny krok to izolowane testy dokładnych filtrów.
