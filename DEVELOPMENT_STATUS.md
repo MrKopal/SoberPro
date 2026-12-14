@@ -71,3 +71,4 @@ Prototyp kontaktów 206dfd9 opiera się na 4975406, sprzed poprawki a3bc37e.
 Do dalszej integracji użyj osobnej gałęzi od develop i przenieś tylko różnice
 kontaktu po audycie. Nie zastępuj wersji stabilnej.
 - 14. Przed osobną publikacją develop i feature/join-friend. Sprawdzić całe historie, uprawnienia, prywatność oraz zgodność zdalnych gałęzi.
+- 15. Zdalne develop i feature/join-friend zgodne z 6d20051 oraz 206dfd9 przed raportem. Raport i dalsze kroki są w FINAL_REPORT.md. Kontynuować na develop od testu KWin. Wydaniem produkcyjnym pozostaje v2.1.1.
