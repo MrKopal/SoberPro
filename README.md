@@ -1,4 +1,6 @@
-# SoberPro 2.1.1
+# SoberPro · develop (2.2.0-dev)
+
+[Stabilne wydanie 2.1.1](https://github.com/MrKopal/SoberPro/releases/tag/v2.1.1) · [Funkcje rozwojowe](#funkcje-na-gałęzi-develop)
 
 Niezależny projekt społecznościowy. Roblox i twórcy Sobera nie wydają ani nie wspierają tego programu.
 
@@ -200,3 +202,25 @@ Nakładka pojawia się nad aktywnym normalnym oknem Sobera, również nad jego
 ekranem startowym, gdy kursor jest w środku. Nie zmienia oryginalnego
 celownika gry. Pełny restart serwera XWayland może wymagać restartu Qt.
 Natywne okna Wayland wymagają ponownego uruchomienia gry z obsługą X11.
+
+## Funkcje na gałęzi develop
+
+Ta gałąź zawiera 2.2.0-dev. Instrukcje dotyczące wydania i instalatora powyżej
+odnoszą się do stabilnego **v2.1.1**. Rozwój testuj w osobnej sesji użytkownika.
+Nie instaluj tej gałęzi nad działającą wersją. Zobacz
+[stan prac](DEVELOPMENT_STATUS.md) i [wyniki](VERIFICATION.md).
+
+- Wybierz **Serwery** i filtr dokładny, minimum, maksimum, przedział lub puste.
+  Przyciski liczb są skrótami, zakres pola pochodzi z gry. Ustawienia są lokalne
+  dla danej gry. **Skanuj dalej** pobiera następną stronę, maksymalnie 30.
+  Wyniki częściowe nie opisują wszystkich serwerów.
+- W aktywnym oknie Sobera użyj **F9 → Zmień serwer → Dokładna liczba graczy**.
+  **Dołącz** na górze dobiera cel z wyników. Przycisk w wierszu zachowuje
+  dokładnie tę instancję. Stan zaludnienia może się zmienić podczas startu.
+  Esc zamyka panel. W ustawieniach można zmienić skrót lub wyłączyć go.
+- Jeśli Wayland przechwytuje F9, wyczyść skrót panelu i przypisz do F9
+  w ustawieniach skrótów KDE lub akcji Execute w labwc polecenie
+  `~/.local/bin/soberpro quick` dla instalacji testowej obsługującej quick.
+  Nadal potrzebne jest X11 lub XWayland. Portal nie jest automatycznie rejestrowany.
+- Przycisk znajomych jest wyłączony. Oddzielny prototyp feature/join-friend
+  obsługuje lokalne kontakty, bez importowania listy znajomych z konta.

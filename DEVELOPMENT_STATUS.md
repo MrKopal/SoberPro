@@ -54,3 +54,20 @@ Potwierdzono anonimowy odczyt publicznego profilu, statusu i awatara.
 Faktyczne dołączenie do znajomego pozostaje niezweryfikowane.
 - 13. Na develop weryfikowane są filtry i panel, bez integracji kontaktów i bez instalacji na pulpicie. Stabilne wydanie pozostaje v2.1.1.
 - 13. Panel w MM2 widoczny. Ręczny wybór utracił potwierdzenie, poprawnie zablokowano zamknięcie. Nowy test wykazał, że automatyczny wybór wymaga odświeżenia całej strony przed losowaniem. Po poprawce 93/93 PASS. Przed próbą rzeczywistego automatycznego wyboru z panelu.
+
+13. Na develop panel i automatyczny wybór z dokładnie 2 graczami zadziałały w MM2.
+Pierwsza próba ujawniła utratę dopasowania, druga wymagała wznowienia sondy
+testowej z potwierdzonym PID po chwilowo niepełnych danych Flatpaka.
+Połączenie z docelową instancją potwierdzone po 6,590 s. Klient publiczny
+pobrał dwie strony i jedno sprawdzenie. Zainstalowana nakładka była aktywna
+przed i po. Brak pozostałych instancji gry. Test kontrolny bazy wykazał jedną
+dodatkową sesję MM2 i zero utraconych lub zmienionych wcześniejszych wpisów.
+Testy instalacji i usuwania paczki rozwojowej w izolacji, ShellCheck i 4 Bats PASS.
+
+14. DEFERRED. Nie tworzono wydania 2.2.0. Symulowane F9 na docelowym typie
+compositora nie otworzyło panelu. Brak potwierdzenia pełnej integracji nakładki
+rozwojowej w samodzielnej grze oraz importu znajomych. Na pulpicie działa 2.1.1.
+Prototyp kontaktów 206dfd9 opiera się na 4975406, sprzed poprawki a3bc37e.
+Do dalszej integracji użyj osobnej gałęzi od develop i przenieś tylko różnice
+kontaktu po audycie. Nie zastępuj wersji stabilnej.
+- 14. Przed osobną publikacją develop i feature/join-friend. Sprawdzić całe historie, uprawnienia, prywatność oraz zgodność zdalnych gałęzi.
