@@ -1,6 +1,7 @@
 """Build a reproducible Linux tar and a matching installer from public files only."""
 
 import argparse
+import gzip
 import hashlib
 import io
 from pathlib import Path
@@ -11,7 +12,7 @@ from soberpro import __version__
 ROOT = Path(__file__).resolve().parent
 NAME = f"SoberPro-{__version__}-Linux.tar"
 FILES = """
-.gitignore README.md RESEARCH.md VERIFICATION.md PUBLISH.md SoberPro-2.0.png
+.gitignore README.md RESEARCH.md VERIFICATION.md PUBLISH.md RECOVERY.md CHANGELOG.md SoberPro-2.0.png
 build_release.py install.py install.sh migrate.py uninstall.py
 packaging/install-archive.sh.in packaging/soberpro.svg
 tests/disconnect.py tests/f8.c tests/install.bats tests/live_roblox.py
@@ -47,8 +48,11 @@ def build(destination):
         template.replace("@ARCHIVE@", NAME).replace("@SHA256@", digest).replace("@SIZE@", str(len(raw)))
     )
     installer = "install-soberpro.sh"
-    checksums = f"{digest}  {NAME}\n{hashlib.sha256(script.encode()).hexdigest()}  {installer}\n"
-    outputs = {NAME: raw, installer: script.encode(), "SHA256SUMS": checksums.encode()}
+    outputs = {NAME: raw, NAME + ".gz": gzip.compress(raw, mtime=0), installer: script.encode()}
+    checksums = "".join(
+        f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in outputs.items()
+    )
+    outputs["SHA256SUMS"] = checksums.encode()
     for name in outputs:
         path = destination / name
         if path.is_symlink() or path.exists():

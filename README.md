@@ -1,4 +1,8 @@
-# SoberPro 2.0
+# SoberPro 2.1.1
+
+Niezależny projekt społecznościowy. Roblox i twórcy Sobera nie wydają ani nie wspierają tego programu.
+
+[Odzyskiwanie i problemy](RECOVERY.md) · [Zmiany](CHANGELOG.md) · [Praca na laptopie](PUBLISH.md)
 
 Aplikacja PyQt6 dla użytkowników Sobera na Linuksie. Łączy dotychczasowy ruchomy
 celownik z katalogiem Roblox, przeglądarką serwerów i lokalną historią gier.
@@ -10,7 +14,7 @@ Interfejs pozostał po polsku.
 
 ## Instalacja i aktualizacja
 
-Zamknij poprzedni panel. W sesji graficznej umieść trzy pliki wydania w jednym katalogu
+Zamknij poprzedni panel. W sesji graficznej umieść cztery pliki wydania w jednym katalogu
 i uruchom poniższe polecenia jako zwykły użytkownik. Pobieraj je z zaufanego wydania.
 Instalator sprawdza sumę archiwum przed jego rozpakowaniem. Podmiana obu plików
 może ominąć tę kontrolę, więc sama suma nie stanowi podpisu autora.
@@ -25,7 +29,7 @@ Jeśli masz tylko archiwum, rozpakuj je w pustym katalogu. Z repozytorium możes
 od razu wywołać ostatnie polecenie w katalogu źródłowym.
 
 ```sh
-tar -xf SoberPro-2.0.0-Linux.tar
+tar -xf SoberPro-2.1.1-Linux.tar.gz
 cd SoberPro
 sh install.sh
 ```
@@ -50,7 +54,7 @@ xbps-install -S python3 python3-pyqt6 python3-pyqt6-gui python3-pyqt6-widgets \
 
 Wróć do zwykłego użytkownika i wywołaj instalator w sesji graficznej.
 Obsługa Void zależy od działającego Flatpaka, X11 i pakietów dla danej architektury.
-Testy wykonano na Fedorze z KDE oraz labwc. Void i musl wymagają osobnego sprawdzenia.
+Wydanie 2.1.1 sprawdzono na Fedorze 45 z KDE i XWayland oraz na wirtualnym X11. Void, musl, labwc i DMS wymagają osobnego sprawdzenia.
 
 ### Tryby instalacji
 
@@ -82,6 +86,7 @@ Testy wykonano na Fedorze z KDE oraz labwc. Void i musl wymagają osobnego spraw
 - **Serwery** pobiera strony po maksymalnie 50 pozycji. Sortowanie działa na serwerze
   Roblox. Filtry, losowanie i zmiana serwera dotyczą bieżącej strony. Możesz pominąć
   odwiedzone w ciągu 24 godzin. Historia pozwala wrócić na konkretny serwer.
+  Wyniki mają 10 s pamięci podręcznej. Po 20 s od wyświetlenia wybierz odświeżanie.
   Przy braku wyników dla filtra sprawdź kolejną stronę lub zmień kierunek sortowania.
 - **Dołącz** zachowuje dokładną parę miejsca i instancji. Przy pierwszym starcie
   aplikacja korzysta z dotychczasowego polecenia Flatpak. Gdy Sober działa,
@@ -117,7 +122,7 @@ tytułu, grafiki i czasu. Sober może mieć włączoną własną integrację.
 
 ## Powrót do 1.2
 
-Zamknij SoberPro. Uruchom `python3 uninstall.py` z katalogu wersji 2.0,
+Zamknij SoberPro. Uruchom `python3 uninstall.py` z katalogu wersji 2.1.1,
 potem `python3 install.py --isolated` z rozpakowanej poprzedniej wersji.
 Deinstalator usuwa wyłącznie niezmienione pliki z manifestu. Zachowuje dane,
 kopie i środowisko. Poprzednia wersja użyje wcześniejszych danych.
@@ -149,7 +154,7 @@ zmianie plików. SoberPro nie wymaga instalacji Matugen.
 2. Przeciągnij suwak albo wpisz wartość obok. `+` otwiera próbnik kolorów.
    PNG zachowuje własne kolory. Ikona krajobrazu przełącza tło podglądu.
    Bardzo duże obrazy są dopasowane do podglądu. Rozmiar w grze podano w px Qt.
-3. Włącz przełącznik i kliknij **Launch Roblox**. F8 przełącza celownik.
+3. Włącz przełącznik i kliknij **Uruchom Roblox**. F8 przełącza celownik.
    **Ukryj okno** usuwa panel z pulpitu, paska zadań i Alt+Tab. Nakładka
    i skrót działają dalej. Wybierz SoberPro z menu, aby wrócić do
    tego samego okna. Krzyżyk głównego okna kończy aplikację.
@@ -189,7 +194,7 @@ Wtedy wyczyść skrót aplikacji i przypisz w compositorze polecenie
 `~/.local/bin/soberpro toggle` (użyj pełnej ścieżki).
 Pozostałe polecenia: `show`, `launch`, `mode enabled`, `mode disabled`,
 `diagnose`. Stare `mode follow` pozostaje aliasem `mode enabled`.
-Jeśli ręcznie ustawiono dawny skrót F9 w compositorze, można go usunąć.
+Wersja 2.1.1 zachowuje preferencję F9. Panel F9, dokładne filtry i znajomi pozostają eksperymentalne i są wyłączone w tym wydaniu.
 
 Nakładka pojawia się nad aktywnym normalnym oknem Sobera, również nad jego
 ekranem startowym, gdy kursor jest w środku. Nie zmienia oryginalnego

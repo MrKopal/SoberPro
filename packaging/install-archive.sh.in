@@ -1,5 +1,5 @@
 #!/bin/sh
-# SoberPro 2.0 · put this file beside the matching Linux archive.
+# SoberPro · put this file beside the matching Linux archive.
 set -eu
 base=$(CDPATH='' cd -P -- "$(dirname -- "$0")" && pwd)
 python=${PYTHON:-python3}

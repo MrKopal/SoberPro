@@ -1,60 +1,61 @@
-# Publikacja SoberPro
+# Praca na laptopie i wydania
 
-## Paczka dla Linuksa
-
-W katalogu źródłowym wykonaj polecenia w zwykłej sesji użytkownika.
+Używaj lokalnego Git i GitHub CLI z dostępem do prywatnego MrKopal/SoberPro.
+Nie kopiuj poświadczeń z innej maszyny. Zaloguj się lokalnie i sprawdź konto
+oraz prywatność. Przerwij publikację przy każdej niezgodności.
 
 ```sh
-python3 -B build_release.py
+unset GH_TOKEN GITHUB_TOKEN GH_HOST GH_REPO
+gh auth status --hostname github.com
+gh api --hostname github.com user --jq .login
+gh repo view MrKopal/SoberPro --json nameWithOwner,visibility,url
+gh auth setup-git --hostname github.com
+git clone -b main https://github.com/MrKopal/SoberPro.git
+cd SoberPro
+git fetch origin --tags
+git switch main
+git pull --ff-only origin main
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install PyQt6==6.11.0 'PyQt6-Qt6>=6.11,<6.12' python-xlib==0.33
+python -B -m unittest discover -s tests -v
+python -B -m soberpro diagnose
+```
+
+Wymagania systemowe i alternatywa z pakietami Void są w README.md.
+Sprawdź VERIFICATION.md. Do pracy nad rozszerzeniami przejdź na develop,
+przeczytaj DEVELOPMENT_STATUS.md i utwórz własną gałąź.
+
+```sh
+git fetch origin
+git switch develop
+git pull --ff-only origin develop
+git switch -c feature/local-fix
+git diff --check
+git status --short
+```
+
+Synchronizuj tylko czyste drzewo. Dodawaj konkretne ścieżki, przejrzyj
+`git diff --cached` i historię wychodzącą. Nie wysyłaj kopii, lokalnych
+ustawień, logów, baz danych, zasobów Roblox ani danych autoryzacji.
+Zbuduj paczkę wyłącznie z przetestowanej gałęzi wydania w pustym katalogu.
+
+```sh
+python3 -B build_release.py --output dist
 (cd dist && sha256sum -c SHA256SUMS)
+shellcheck install.sh packaging/install-archive.sh.in dist/install-soberpro.sh
+bats tests/install.bats
 ```
 
-Skrypt tworzy archiwum z jawnej listy plików. Przy ponownej kompilacji użyj
-`--output inny-katalog`. Prześlij do jednego wydania w GitHub Releases trzy pliki
-`SoberPro-2.0.0-Linux.tar`, `install-soberpro.sh` oraz `SHA256SUMS`. Skrypt zawiera
-sumę konkretnego archiwum. GitHub automatycznie tworzy też inne archiwa źródłowe,
-które mają własne sumy.
-
-## Pierwsze wysłanie na osobne konto GitHub
-
-Wybierz osobny klucz SSH, aby odseparować konta. [Instrukcja GitHub](https://docs.github.com/en/account-and-profile/how-tos/account-management/managing-multiple-accounts?platform=linux)
-opisuje pracę z kilkoma kontami. Ustaw nazwę użytkownika i e-mail przypisany do
-docelowego konta. Możesz użyć adresu noreply widocznego w ustawieniach GitHub.
+Przed wysłaniem konkretnej gałęzi sprawdź ponownie konto MrKopal, prywatność,
+oba adresy origin i wszystkie osiągalne commity. Nie wymuszaj aktualizacji.
+Tag i wydanie wymagają pełnej weryfikacji gry, aktualizacji oraz paczki.
+Po publikacji sprawdź odległy commit, tag, rozmiary i sumy pobranych plików.
+Aby wrócić do wydania, pobierz je do pustego katalogu i sprawdź sumy.
 
 ```sh
-LOGIN='TWOJ_LOGIN'
-EMAIL='ADRES_Z_USTAWIEN_GITHUB'
-KEY="$HOME/.ssh/id_ed25519_soberpro"
-mkdir -p -m 700 "$HOME/.ssh"
-test -e "$KEY" || ssh-keygen -t ed25519 -C "$EMAIL" -f "$KEY"
-cat "$KEY.pub"
+gh release download v2.1.1 --repo MrKopal/SoberPro --dir recovery
+cd recovery
+sha256sum -c SHA256SUMS
+sh install-soberpro.sh
 ```
-
-Po zalogowaniu się na właściwe konto [dodaj wyłącznie klucz publiczny](https://github.com/settings/ssh/new).
-[Utwórz puste repozytorium](https://github.com/new) o nazwie SoberPro bez README,
-licencji i pliku .gitignore. Sprawdź konto w odpowiedzi SSH przed wysłaniem.
-GitHub przy udanym teście SSH wyświetla powitanie i kończy połączenie z kodem 1.
-
-```sh
-ssh -F /dev/null -i "$KEY" -o IdentitiesOnly=yes -T git@github.com
-```
-
-W tym samym terminalu, z katalogu czystych źródeł SoberPro, wykonaj poniższe polecenia.
-Ustawienia Git dotyczą wyłącznie tego repozytorium.
-
-```sh
-git init -b main
-git config --local user.name "$LOGIN"
-git config --local user.email "$EMAIL"
-git config --local core.sshCommand 'ssh -F /dev/null -i ~/.ssh/id_ed25519_soberpro -o IdentitiesOnly=yes'
-git remote add origin "git@github.com:$LOGIN/SoberPro.git"
-git add .
-git diff --cached --stat
-git commit -m "SoberPro 2.0.0"
-git tag v2.0.0
-git push -u origin main
-git push origin v2.0.0
-```
-
-[GitHub opisuje import lokalnego projektu](https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github?platform=linux).
-Przed publikacją przejrzyj listę plików oraz zdecyduj o licencji i widoczności projektu.

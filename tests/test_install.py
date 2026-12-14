@@ -52,12 +52,18 @@ class InstallationTests(unittest.TestCase):
             other.write_bytes(b"old")
             manifest = data / "soberpro/installation.json"
             doc = json.loads(manifest.read_bytes())
-            for path in (legacy, custom, other):
+            obsolete = data / "soberpro/app/soberpro/quick.py"
+            obsolete.write_bytes(b"old")
+            modified = obsolete.with_name("friends.py")
+            modified.write_bytes(b"edited")
+            for path in (legacy, custom, other, obsolete, modified):
                 doc["files"][str(path)] = hashlib.sha256(b"old").hexdigest()
             manifest.write_text(json.dumps(doc))
             result = self.run_script("install.py", env)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertFalse(legacy.exists())
+            self.assertFalse(obsolete.exists())
+            self.assertEqual(modified.read_bytes(), b'edited')
             self.assertEqual(custom.read_text(), "custom")
             self.assertTrue(other.exists())
             assets = data / "soberpro/assets"

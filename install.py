@@ -304,7 +304,10 @@ def main():
     for name, digest in previous.items():
         path = Path(name)
         old_code = upgrading and path.is_relative_to(old / "app") and ".." not in path.parts
-        if path in files or not (old_code or desktop_asset(data, path)) or not path.is_file():
+        experimental = path.parent == destination / "soberpro" and path.name in {
+            "quick.py", "friends.py", "browser.py", "servers.py", "shortcuts.py"
+        }
+        if path in files or not (old_code or experimental or desktop_asset(data, path)) or not path.is_file():
             continue
         if (
             path.is_symlink()
@@ -332,7 +335,8 @@ def main():
                     if path.exists():
                         backup.add(path, str(path).lstrip("/"))
             print("Kopia przed aktualizacją:", stream.name)
-    migrate(data)
+    if not manifest_path.exists():
+        migrate(data)
     written = []
     try:
         for target, content in files.items():
