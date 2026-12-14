@@ -149,6 +149,7 @@ class Preferences(Page):
         self.gpu_mode.activated.connect(self.choose_gpu)
         self.gpu_device.activated.connect(self.choose_gpu)
         suite.launcher.dispatched.connect(self.last_launch)
+        suite.launcher.finished.connect(self.last_launch)
         hotkey = card(self.content)
         hotkey.addWidget(label("Quick Overlay","title"))
         self.quick_key = QLineEdit(self.settings.quick_shortcut)
@@ -197,8 +198,22 @@ class Preferences(Page):
         self.refresh()
 
     def last_launch(self):
-        self.gpu_info.setText("Ostatni start: " + self.s.launcher.last_gpu
-                              + "\nUżycie GPU niepotwierdzone. Odśwież podczas gry.")
+        launcher = self.s.launcher
+        self.gpu_info.setText("Ostatni start: " + launcher.last_gpu)
+        self.show_renderer()
+
+    def show_renderer(self):
+        monitor = self.s.monitor
+        instance = monitor.instance
+        pid = self.s.launcher.gpu_pid
+        ids = monitor.reader.vulkan_id
+        if ids and pid and instance and instance[2].strip() == str(pid):
+            # Report only the model that Roblox identified, never infer a PCI
+            # address from a model shared by multiple installed cards.
+            model = next((f"{c.vendor} {c.model}" for c in self.cards if c.ids == ids), ids)
+            self.gpu_info.setText(self.gpu_info.text() + "\nVulkan w logu gry: " + model)
+        elif pid:
+            self.gpu_info.setText(self.gpu_info.text() + "\nBrak potwierdzenia Vulkan. Odśwież podczas gry.")
 
     def scan_gpu(self):
         try:
@@ -224,6 +239,7 @@ class Preferences(Page):
                 if pid == launcher.gpu_pid:
                     self.gpu_info.setText("Ostatni start: " + launcher.last_gpu + "\n"
                                           + (result or "Użycie GPU niepotwierdzone"))
+                    self.show_renderer()
             self.s.local.submit(lambda: gpu.diagnostics(pid, env), show)
 
     def preview_gpu(self):

@@ -103,6 +103,19 @@ class ServiceTests(unittest.TestCase):
             c.servers(101, stop=release)
         self.assertEqual(fetch.call_count, 3)
 
+    def test_preflight_observes_http_cooldown_even_with_cached_page(self):
+        fetch = Mock(side_effect=[
+            b'{"data":[]}', HTTPError("", 429, "", {"Retry-After": "30"}, None)
+        ])
+        client = Client(fetch)
+        client.servers(101)
+        with self.assertRaisesRegex(ApiError, "Limit"):
+            client.servers(101, fresh=True)
+        self.assertGreater(client.server_wait(), 0)
+        with self.assertRaisesRegex(ApiError, "Limit"):
+            client.servers(101, fresh=True, preflight=True)
+        self.assertEqual(fetch.call_count, 2)
+
     def test_rate_limit(self):
         fetch = Mock(side_effect=HTTPError("", 429, "", {"Retry-After": "30"}, None))
         c = Client(fetch)
@@ -251,6 +264,19 @@ class DiskTests(unittest.TestCase):
         self.assertEqual(monitor.poll(), (True, 2, None))
         self.assertEqual(monitor.poll(), (True, 1, None))
         self.assertEqual(instances(), [])
+
+    @patch("soberpro.sober.query")
+    def test_monitor_ignores_exited_probe_and_incomplete_pid(self, query):
+        line = f"{APP_ID}\t123\t{os.getpid()}\n"
+        query.side_effect = [line, APP_ID + "\n", f"{APP_ID}\t124\t", line]
+        monitor = Monitor(self.root)
+        with patch("soberpro.sober.start_time", side_effect=FileNotFoundError):
+            self.assertEqual(monitor.poll(), (True, 1, None))
+            self.assertIsNone(monitor.instance)
+        self.assertEqual(monitor.poll(), (True, 1, None))
+        self.assertIsNone(monitor.instance)
+        self.assertEqual(monitor.poll(), (True, 1, None))
+        self.assertEqual(monitor.instance[2], str(os.getpid()))
 
     @patch("soberpro.sober.instances")
     def test_safe_restore(self, instances):

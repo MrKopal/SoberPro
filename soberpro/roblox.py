@@ -138,7 +138,8 @@ class Client:
         self.pending = {}
         self.pages = deque()
 
-    def request(self, url, ttl=90, binary=False, key=None, *, fresh=False, stop=None, body=None):
+    def request(self, url, ttl=90, binary=False, key=None, *, fresh=False, stop=None,
+                body=None, preflight=False):
         if body is not None and url not in (
             "https://users.roblox.com/v1/users",
             "https://users.roblox.com/v1/usernames/users",
@@ -150,10 +151,16 @@ class Client:
             raise ApiError("Anulowano.")
         with self.lock:
             expiry, value = self.cache.get(key, (0, None))
-            if not fresh and expiry > time.monotonic():
+            now = time.monotonic()
+            if not fresh and expiry > now:
                 return value
             future = self.pending.get(key)
             if future is None:
+                # The displayed page may have spent our last local read. Reuse
+                # only this exact query within its TTL, never during HTTP 429.
+                if (preflight and expiry > now and self.page_delay(now) > 0
+                        and self.resume.get("games.roblox.com", 0) <= now):
+                    return value
                 self.pending[key] = owner = Future()
         if future is not None:
             return future.result()
@@ -178,10 +185,8 @@ class Client:
                 if self.resume.get(host, 0) > now:
                     raise ApiError(f"Limit zapytań Roblox. Odczekaj {int(self.resume[host]-now)+1} s.")
                 if host == "games.roblox.com" and "/servers/" in urlsplit(url).path:
-                    while self.pages and now - self.pages[0] >= 60:
-                        self.pages.popleft()
-                    if len(self.pages) >= 3:
-                        wait = int(60 - (now - self.pages[0])) + 1
+                    if delay := self.page_delay(now):
+                        wait = int(delay) + 1
                         raise ApiError(f"Limit list serwerów. Odczekaj {wait} s.")
                     self.pages.append(now)
             try:
@@ -307,10 +312,23 @@ class Client:
             and artwork_url(item.get("imageUrl"))
         }
 
-    def servers(self, place, descending=False, cursor="", *, hide_full=True, fresh=False, stop=None):
+    def page_delay(self, now):
+        """Call under the client lock, including when reserving a request."""
+        while self.pages and now - self.pages[0] >= 60:
+            self.pages.popleft()
+        return max(0, self.pages[0] + 60 - now) if len(self.pages) >= 3 else 0
+
+    def server_wait(self):
+        """Seconds until both the local server budget and Roblox allow another read."""
+        with self.lock:
+            now = time.monotonic()
+            return max(self.page_delay(now), self.resume.get("games.roblox.com", 0) - now)
+
+    def servers(self, place, descending=False, cursor="", *, hide_full=True, fresh=False,
+                stop=None, preflight=False):
         params = {
             "sortOrder": "Desc" if descending else "Asc",
-            "limit": 50,
+            "limit": 100,
             "excludeFullGames": "true" if hide_full else "false",
         }
         if cursor:
@@ -318,7 +336,7 @@ class Client:
         result = self.request(
             f"https://games.roblox.com/v1/games/{number(place)}/servers/Public?"
             + urlencode(params),
-            ttl=10, fresh=fresh, stop=stop,
+            ttl=10, fresh=fresh, stop=stop, preflight=preflight,
         )
         if not isinstance(result.get("data"), list):
             raise ApiError("Nie udało się odczytać listy serwerów.")

@@ -305,7 +305,7 @@ class GraphicsLaunchTests(unittest.TestCase):
     query = SwitchingTests.query
     warm = SwitchingTests.warm
 
-    def prepare(self, result=0, race=False):
+    def prepare(self, result=0, race=False, lingering=False):
         from soberpro.settings import Settings
         from soberpro.gpu import Plan
         self.manager.gpu_settings = Settings()
@@ -319,6 +319,9 @@ class GraphicsLaunchTests(unittest.TestCase):
                 self.assertIn("--command=sh", args)
                 self.assertIn("--env=" + self.plan.env[0], args)
                 self.assertNotIn(URL, args)
+                self.manager.probe_pid = 1234
+                if lingering:
+                    self.output = OLD
                 if race:
                     self.output = NEW
                 callback(result, "GPU_OK\n")
@@ -362,3 +365,55 @@ class GraphicsLaunchTests(unittest.TestCase):
         self.manager.start(URL, internal=True)
         self.spawn.assert_not_called()
         self.assertFalse(self.manager.busy)
+
+    def test_completed_probe_lingers_in_ps(self):
+        for result in (0, 1):
+            with self.subTest(result=result), patch("soberpro.launcher.QTimer.singleShot") as timer:
+                self.prepare(result, lingering=True)
+                self.empty()
+                self.manager.start(URL, internal=True)
+                self.assertTrue(self.manager.busy)
+                self.manager.start(join_url(77), internal=True)
+                self.spawn.assert_not_called()
+                self.empty()
+                timer.call_args.args[1]()
+                args = launch_arguments(URL)
+                self.spawn.assert_called_once()
+                expected = self.plan.arguments(args) if not result else args
+                self.assertEqual(self.spawn.call_args.args[0], ["flatpak", *expected])
+                self.manager.cancel()
+                self.child.poll.return_value = 0
+                self.manager.reap()
+                self.child.poll.return_value = None
+                self.spawn.reset_mock()
+
+    def test_probe_timeout_cancellation_and_foreign_instance(self):
+        self.prepare(lingering=True)
+        for action in ("cancel", "timeout", "replacement", "window"):
+            with self.subTest(action=action), patch("soberpro.launcher.QTimer.singleShot") as timer:
+                self.empty()
+                self.manager.start(URL, internal=True)
+                self.assertTrue(self.manager.busy)
+                if action == "cancel":
+                    self.manager.cancel()
+                    self.empty()
+                elif action == "timeout":
+                    self.manager.deadline = 0
+                elif action == "window":
+                    self.x.games.return_value = [Mock(xid=42)]
+                else:
+                    self.output = NEW
+                timer.call_args.args[1]()
+                self.spawn.assert_not_called()
+                self.assertFalse(self.manager.busy)
+
+    def test_unchanged_owned_gpu_plan_does_not_probe_again_on_restart(self):
+        self.prepare()
+        self.manager.gpu_pid = 1234
+        self.manager.last_plan = self.plan
+        ready, _ = self.warm()
+        self.empty()
+        with patch("soberpro.gpu.probe_arguments") as probe:
+            ready()
+            probe.assert_not_called()
+        self.check_spawn(URL)

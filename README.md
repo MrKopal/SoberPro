@@ -1,4 +1,4 @@
-# SoberPro 2.1.3
+# SoberPro 2.1.4
 
 SoberPro to aplikacja dla graczy korzystających z Sobera na Linuksie.
 Dopasuj celownik do gry, znajdź serwer i wróć do ostatniej sesji.
@@ -22,8 +22,12 @@ Zapisane skróty mają pierwszeństwo. Konflikt rozwiąż w Ustawieniach.
 - **Zmień serwer → Dokładnie 2 graczy → Dołącz** pomija bieżący serwer i pełne
   instancje. Liczba dotyczy chwili sprawdzenia przed dołączeniem gracza.
 - **Serwery** obsługują dokładną liczbę, minimum, maksimum i zakres włącznie.
-  Skanuj dalej pobiera po jednej stronie do 30 stron. Możesz anulować odczyt.
+  Przycisk **Dalej** przechodzi przez pobrane wyniki i w razie potrzeby pobiera kolejną stronę. **Skanuj dalej** pobiera dodatkową stronę bez zmiany widoku. Limit wynosi 30 stron. Możesz anulować odczyt.
   Wspólny limit trzech zapytań na minutę obejmuje ponowne sprawdzenie serwera.
+  Gdy ostatnie zapytanie pobrało właśnie tę stronę, przez 10 sekund można
+  użyć tego wyniku do sprawdzenia celu. Starsze dane wymagają nowego odczytu.
+  Przy krótkiej blokadzie widać odliczanie. Nastąpi jedna ponowna próba.
+  Anuluj, wyjdź z widoku lub zamknij F9, aby przerwać oczekiwanie.
 - **Dołącz do znajomego** umożliwia wyszukanie profilu w pobranych wynikach.
   Wpisz swój login lub ID i wybierz **Pobierz znajomych**. Profile są ładowane
   partiami po 50. Roblox może odmówić dostępu (HTTP 403). Możesz wtedy wpisać
@@ -62,9 +66,15 @@ sterownika mogą obudzić GPU. Nie są wymagane. Nie ma nowych zależności Pyth
 usługi systemd, automatycznej instalacji sterowników ani stałych zmian Flatpak.
 
 Przed startem z wymuszeniem SoberPro sprawdza zmienne i pliki sterownika
-w krótkiej sesji powłoki w piaskownicy Sobera. Po starcie kliknij Odśwież,
+w krótkiej sesji powłoki w piaskownicy Sobera. Flatpak może jeszcze przez kilka
+sekund pokazywać wpis zakończonego testu. Poczekaj na jego zniknięcie.
+Przy zmianie serwera z tym samym ustawieniem i znanym procesem nie trzeba
+powtarzać testu. Po starcie kliknij Odśwież,
 aby odczytać środowisko procesu i dostępne liczniki renderowania DRM.
-Wynik próby nie potwierdza użycia karty przez grę. Patrz VERIFICATION.md.
+Jeżeli Roblox zapisze identyfikator karty w bieżącym logu Vulkan, pojawi się
+on w panelu. Brak danych z liczników DRM nie oznacza awarii sterownika.
+Jeżeli sterownik uniemożliwia uruchomienie, wybierz **Domyślny systemu**
+i ponów próbę. Patrz VERIFICATION.md.
 
 Instalacja i aktualizacja przez `sh install-soberpro.sh` używają tego samego manifestu.
 Odinstalowanie zachowuje preferencje zgodnie z RECOVERY.md.
@@ -92,7 +102,7 @@ Jeśli masz tylko archiwum, rozpakuj je w pustym katalogu. Z repozytorium możes
 od razu wywołać ostatnie polecenie w katalogu źródłowym.
 
 ```sh
-tar -xf SoberPro-2.1.3-Linux.tar.gz
+tar -xf SoberPro-2.1.4-Linux.tar.gz
 cd SoberPro
 sh install.sh
 ```
@@ -117,7 +127,7 @@ xbps-install -S python3 python3-pyqt6 python3-pyqt6-gui python3-pyqt6-widgets \
 
 Wróć do zwykłego użytkownika i wywołaj instalator w sesji graficznej.
 Obsługa Void zależy od działającego Flatpaka, X11 i pakietów dla danej architektury.
-Wyniki testów 2.1.3 są w VERIFICATION.md. Testy gry na Fedorze dotyczą 2.1.1. Fizyczne GTX 1650, labwc i DMS wymagają weryfikacji.
+Wyniki testów 2.1.4 są w VERIFICATION.md. W rc1 na Fedorze 45 potwierdzono dwa połączenia MM2 na RTX 4060. W rc2 sprawdzono F9 z publiczną listą MM2 i klientem testowym. Fizyczne GTX 1650, labwc i DMS wymagają weryfikacji.
 
 ### Tryby instalacji
 
@@ -148,10 +158,11 @@ Wyniki testów 2.1.3 są w VERIFICATION.md. Testy gry na Fedorze dotyczą 2.1.1.
 - **Odkrywaj gry** przyjmuje nazwę, publiczny adres strony gry lub ID.
   Dla MM2 wpisz `place:142823291` lub `universe:66654135`. Sama liczba najpierw
   oznacza miejsce. Gwiazdka zapisuje grę lokalnie. Opis rozwija tekst gry.
-- **Serwery** pobiera strony po maksymalnie 50 pozycji. Sortowanie działa na serwerze
+- **Serwery** pobiera strony po maksymalnie 100 pozycji. Sortowanie działa na serwerze
   Roblox. Filtry, losowanie i zmiana serwera obejmują pobrane strony. Możesz pominąć
   odwiedzone w ciągu 24 godzin. Historia pozwala wrócić na konkretny serwer.
-  Wyniki mają 10 s pamięci podręcznej. Po 20 s od wyświetlenia wybierz odświeżanie.
+  Wyniki mają 10 s pamięci podręcznej. Po 20 s aplikacja sama sprawdza wskazany serwer przed dołączeniem.
+  Ręczny wybór pozostaje związany z tą samą instancją. Przy zmianie listy możesz wybrać nowy cel.
   Przy braku wyników dla filtra sprawdź kolejną stronę lub zmień kierunek sortowania.
 - **Dołącz** zachowuje dokładną parę miejsca i instancji. Przy pierwszym starcie
   aplikacja korzysta z dotychczasowego polecenia Flatpak. Gdy Sober działa,
@@ -187,7 +198,7 @@ tytułu, grafiki i czasu. Sober może mieć włączoną własną integrację.
 
 ## Powrót do 1.2
 
-Zamknij SoberPro. Uruchom `python3 uninstall.py` z katalogu wersji 2.1.3,
+Zamknij SoberPro. Uruchom `python3 uninstall.py` z katalogu wersji 2.1.4,
 potem `python3 install.py --isolated` z rozpakowanej poprzedniej wersji.
 Deinstalator usuwa wyłącznie niezmienione pliki z manifestu. Zachowuje dane,
 kopie i środowisko. Poprzednia wersja użyje wcześniejszych danych.

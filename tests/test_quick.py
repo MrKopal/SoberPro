@@ -227,3 +227,96 @@ class QuickTests(unittest.TestCase):
             self.assertFalse(quick.visible())
             self.launcher.x11.activate_game.assert_called_once_with(205)
             quick.keys.close()
+
+    def quota(self):
+        import json
+        from soberpro.roblox import Client
+
+        # A filtered desktop join consumed two reads. Opening F9 costs the third.
+        api = self.s.api = self.s.discovery.api = Client(Mock(return_value=json.dumps({
+            "data": [{"id": job, "playing": 1, "maxPlayers": 12} for job in (JOB, OTHER)]
+        }).encode()))
+        api.pages.extend([time.monotonic() - 18, time.monotonic() - 17])
+        self.p.actions[2].click()
+        self.wait()
+        b = self.p.browser
+        b.picks[1].click()
+        QTest.qWait(30)
+        self.assertEqual(len(api.pages), 3)
+        return b, api
+
+    def test_quick_filtered_row_at_quota(self):
+        from PyQt6.QtWidgets import QPushButton
+
+        b, api = self.quota()
+        row = next(btn for btn in b.findChildren(QPushButton)
+                   if btn.accessibleName() == "Dołącz do " + OTHER and btn.isVisible())
+        row.click()
+        self.wait()
+        self.assertEqual(api.fetch.call_count, 1)
+        self.assertNotEqual(b.scan.state, "rate", b.status.text())
+        self.launcher.start.assert_called_once_with(join_url(10, OTHER), internal=True)
+
+    def test_quick_expired_at_quota_resumes_once(self):
+        b, api = self.quota()
+        api.cache.clear()
+        b.join.click()
+        b.join.click()
+        self.wait()
+        self.launcher.start.assert_not_called()
+        self.assertEqual(b.scan.state, "checking", b.status.text())
+        self.assertTrue(b.cancel.isVisible())
+        api.pages.clear()
+        QTest.qWait(1200)
+        self.wait()
+        self.assertEqual(api.fetch.call_count, 2)
+        self.launcher.start.assert_called_once_with(join_url(10, OTHER), internal=True)
+
+    def test_quick_queued_verification_dismissed(self):
+        b, api = self.quota()
+        api.cache.clear()
+        b.join.click()
+        self.wait()
+        self.assertEqual(b.scan.state, "checking", b.status.text())
+        self.p.dismiss(False)
+        api.pages.clear()
+        QTest.qWait(1200)
+        self.assertEqual(api.fetch.call_count, 1)
+        self.launcher.start.assert_not_called()
+
+    def test_quick_wait_does_not_follow_a_changed_session(self):
+        b, api = self.quota()
+        api.cache.clear()
+        b.join.click()
+        self.wait()
+        self.assertTrue(b.retry_timer.isActive())
+        self.s.visit = Visit(10, OTHER)
+        api.pages.clear()
+        b.retry_tick()
+        self.wait()
+        self.launcher.start.assert_not_called()
+        self.assertIn("Sesja zmieniła się", b.detail.text())
+
+    def test_quick_rate_cannot_be_extended_indefinitely(self):
+        b, api = self.quota()
+        api.cache.clear()
+        b.join.click()
+        self.wait()
+        self.assertTrue(b.retry_timer.isActive())
+        api.resume["games.roblox.com"] = time.monotonic() + 180
+        b.retry_tick()
+        self.assertFalse(b.retry_timer.isActive())
+        self.assertEqual(b.scan.state, "rate")
+        self.launcher.start.assert_not_called()
+
+    def test_quick_retry_aborts_if_occupancy_changed(self):
+        b, api = self.quota()
+        api.cache.clear()
+        b.join.click()
+        self.wait()
+        api.fetch.return_value = b'{"data":[]}'
+        api.pages.clear()
+        b.retry_tick()
+        self.wait()
+        self.assertFalse(b.eligible())
+        self.launcher.start.assert_not_called()

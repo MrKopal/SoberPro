@@ -68,6 +68,8 @@ class SessionManager(QObject):
         self.probed = False
         self.last_gpu = "Brak próby uruchomienia"
         self.gpu_pid = None
+        self.probe_pid = None
+        self.last_plan = None
         self.gpu_env = ()
         self.x11 = x11
         self.backend = backend or RestartBackend(x11, self)
@@ -166,6 +168,12 @@ class SessionManager(QObject):
         env = QProcessEnvironment.systemEnvironment()
         env.insert("LC_ALL", "C")
         process.setProcessEnvironment(env)
+        if self.phase == "gpu" and arguments[0] == "run":
+            # QProcess.processId() is already zero by the finished signal.
+            def remember_probe():
+                self.probe_pid = process.processId()
+
+            process.started.connect(self.guarded(remember_probe))
         timer = QTimer(process)
         timer.setSingleShot(True)
         output = bytearray()
@@ -271,6 +279,7 @@ class SessionManager(QObject):
             return
         self.gpu_plan = gpu.Plan("Wybór systemu")
         self.probed = False
+        self.probe_pid = None
         if self.gpu_settings and not self.config and self.gpu_settings.gpu_mode != "system":
             try:
                 self.gpu_plan = gpu.preference(self.gpu_settings, gpu.detect())
@@ -300,8 +309,18 @@ class SessionManager(QObject):
             return
         if self.phase == "gpu":
             self.reap()
-            if rows or windows or self.children or not self.x11.alive:
+            if windows or self.children or not self.x11.alive:
                 self.done("Nie potwierdzono wolnej sesji po sprawdzeniu GPU.")
+                return
+            if rows:
+                # The shell has exited, but Flatpak can retain its record for
+                # seconds. Wait for disappearance. Never ignore an active row.
+                if not self.probe_pid or len(rows[0]) < 3 or rows[0][2].strip() != str(self.probe_pid):
+                    self.done("Podczas testu GPU pojawiła się inna instancja Sobera. Start wstrzymany.")
+                elif time.monotonic() >= self.deadline:
+                    self.done("Flatpak nadal pokazuje test GPU. Spróbuj ponownie lub wybierz tryb systemowy.")
+                else:
+                    QTimer.singleShot(150, self.guarded(self.inspect))
                 return
             self.spawn()
             return
@@ -425,12 +444,17 @@ class SessionManager(QObject):
         self.probed = True
         if code or output.strip() != "GPU_OK":
             self.gpu_plan = gpu.Plan(self.gpu_plan.status + " · test Flatpak nieudany · wybór systemu")
+        self.deadline = time.monotonic() + 10
+        self.stage("gpu", "Czekam na zakończenie sesji testowej GPU w Flatpaku…")
         # A different client may have appeared during the sandbox check.
         self.inspect()
 
     def spawn(self):
         plan = self.gpu_plan
-        if plan.env and not self.probed:
+        # Reuse only the identical plan of the game we just verified and closed.
+        reuse = (self.phase == "exited" and self.previous and
+                 self.previous.wrapper == self.gpu_pid and plan == self.last_plan)
+        if plan.env and not self.probed and not reuse:
             self.stage("gpu", "Sprawdzanie sterownika i zmiennych w piaskownicy Sobera…")
             base = launch_arguments("", self.installation if self.multiple_installations else "")
             self.query(gpu.probe_arguments(plan, base), self.guarded(self.gpu_checked))
@@ -453,6 +477,7 @@ class SessionManager(QObject):
         if not self.config:
             self.gpu_pid = self.child.pid
             self.gpu_env = plan.env
+            self.last_plan = plan
             self.last_gpu = plan.status + (" · test Flatpak OK" if plan.env else "")
         self.children.append(self.child)
         self.reaper.start()
@@ -493,7 +518,8 @@ class SessionManager(QObject):
             return
         self.remaining -= 1
         if self.child and self.child.poll() not in (None, 0):
-            self.done(f"Flatpak zakończył start błędem ({self.child.returncode}). Brak okna X11.")
+            hint = " Sprawdź tryb Domyślny systemu w ustawieniach GPU." if self.gpu_plan.env else ""
+            self.done(f"Flatpak zakończył start błędem ({self.child.returncode}). Brak okna X11." + hint)
         elif self.remaining <= 0 or (self.deadline and time.monotonic() >= self.deadline):
             self.done(
                 "Po 60 s nie znaleziono okna Sobera X11. Backend niepotwierdzony. "

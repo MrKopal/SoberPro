@@ -254,17 +254,27 @@ class LauncherTests(unittest.TestCase):
         messages = []
         launcher.status.connect(messages.append)
         with patch("soberpro.launcher.subprocess.Popen") as popen:
-            popen.return_value.poll.side_effect = [None, 42]
-            popen.return_value.returncode = 42
+            # A finished process keeps returning its exit code on every timer tick.
+            first, second = Mock(returncode=None), Mock(returncode=None)
+            first.poll.side_effect = lambda: first.returncode
+            second.poll.side_effect = lambda: second.returncode
+            popen.side_effect = [first, second]
             launcher.installation = "system"
             launcher.spawn()
             self.assertEqual(popen.call_args.args[0], ["flatpak", *launch_arguments()])
             self.assertTrue(launcher.wait_timer.isActive())
+            first.returncode = 42
             launcher.verify()
             self.assertIn("42", messages[-1])
             self.assertFalse(launcher.wait_timer.isActive())
             launcher.spawn()
             self.assertIn("Potwierdzono", messages[-1])
+            launcher.reap()
+            self.assertEqual(launcher.children, [second])
+            second.returncode = 0
+            launcher.reap()
+            self.assertFalse(launcher.reaper.isActive())
+            self.assertEqual(launcher.children, [])
 
     def test_instance_disappears_during_start(self):
         from unittest.mock import Mock

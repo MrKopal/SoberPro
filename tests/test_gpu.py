@@ -82,3 +82,21 @@ class Inventory(unittest.TestCase):
     def test_rx_vega_apu_is_not_a_discrete_card(self):
         self.assertEqual(classify("1002", AMD.pci, "Raven [Radeon RX Vega 10]"), "integrated")
         self.assertEqual(classify("1002", AMD.pci, "Radeon RX Vega"), "unknown")
+
+    def test_only_current_vulkan_device_record_is_reported(self):
+        from soberpro.tracking import LogReader
+
+        reader = LogReader()
+        stamp = "Roblox: 2026-12-14T19:55:49.685Z,1,6 "
+        record = "[FLog::Graphics] Vulkan Device: Vendor 10de Device 2882"
+        reader.consume(stamp + record, since=2_000_000_000)
+        reader.consume(record, since=1)
+        reader.consume(stamp + "[FLog::Graphics] Vulkan Device: NVIDIA GeForce RTX 4060", 1)
+        self.assertIsNone(reader.vulkan_id)
+        reader.consume(stamp + record, since=1)
+        self.assertEqual(reader.vulkan_id, "10de:2882")
+        reader.consume(stamp + "[FLog::Graphics] Vulkan Device: Driver 620.292.256", 1)
+        self.assertEqual(reader.vulkan_id, "10de:2882")
+        with tempfile.TemporaryDirectory() as tmp:
+            reader.poll(Path(tmp), 1)
+            self.assertIsNone(reader.vulkan_id)

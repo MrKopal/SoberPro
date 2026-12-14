@@ -56,10 +56,16 @@ class Monitor:
             self.installed = APP_ID in query("list", "--app", "--columns=application").splitlines()
             self.checked = time.monotonic()
         instance = running[0] if len(running) == 1 else None
+        if instance and (len(instance) < 3 or not instance[2].strip().isdecimal()):
+            instance = None
         if instance != self.instance:
             self.reader = LogReader()
             if instance:
-                self.since = start_time(instance[2].strip())
+                try:
+                    self.since = start_time(instance[2].strip())
+                except (FileNotFoundError, ProcessLookupError):
+                    # Flatpak may still list a completed GPU probe or a closing game.
+                    instance = None
             self.instance = instance
         visit = self.reader.poll(self.logs, self.since) if instance else None
         return self.installed or bool(running), len(running), visit

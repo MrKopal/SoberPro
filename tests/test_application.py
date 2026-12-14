@@ -44,6 +44,17 @@ class SoberProTests(unittest.TestCase):
             self.wait(self.s.local)
         self.addCleanup(self.s.close_services)
 
+    def test_vulkan_feedback_matches_current_process(self):
+        ui = self.s.preferences
+        self.launcher.gpu_pid = 200
+        self.s.monitor.reader.vulkan_id = "8086:9bca"
+        self.s.monitor.instance = ["sober", "1", "199"]
+        ui.last_launch()
+        self.assertNotIn("Vulkan w logu gry", ui.gpu_info.text())
+        self.s.monitor.instance[2] = "200"
+        ui.last_launch()
+        self.assertIn("Vulkan w logu gry", ui.gpu_info.text())
+
     def test_graphics_preferences(self):
         from soberpro.gpu import GPU
         card = GPU("0000:01:00.0", "10de:1f91", "GTX", "nvidia", "dedicated", "")
@@ -98,6 +109,69 @@ class SoberProTests(unittest.TestCase):
             play.assert_not_called()
             self.assertIn("Odśwież", self.s.browser.detail.text())
 
+    def test_next_fetches_one_more_page_and_goes_back_locally(self):
+        rows = [Server(f"{i:08x}-0012-3456-7890-123456789abc", 2, 25) for i in range(10)]
+        self.s.api.servers = Mock(side_effect=[(rows[:8], "page-two"), (rows[8:], "")])
+        self.s.browse(GAME)
+        self.wait(self.s.work)
+        b = self.s.browser
+        self.assertTrue(b.forward.isEnabled())
+        b.forward.click()
+        b.forward.click()
+        self.wait(self.s.work)
+        self.assertEqual(b.offset, 8)
+        self.assertEqual(b.eligible()[b.offset:], rows[8:])
+        self.assertFalse(b.forward.isEnabled())
+        b.back.click()
+        self.assertEqual(b.offset, 0)
+        b.forward.click()
+        self.assertEqual(b.offset, 8)
+        self.assertEqual(self.s.api.servers.call_count, 2)
+
+    def test_filter_changes_do_not_restart_identical_page_request(self):
+        with patch.object(self.s.work, "submit") as submit:
+            self.s.browse(GAME)
+            b = self.s.browser
+            complete = submit.call_args.args[1]
+            b.exact(3)
+            b.exact(1)
+            submit.assert_called_once()
+            complete((ROWS, ""), "")
+            self.assertEqual(b.eligible(), ROWS[:1])
+
+    def test_expired_result_rechecks_selected_job_once(self):
+        self.s.api.servers = Mock(return_value=(ROWS, ""))
+        self.s.browse(GAME)
+        self.wait(self.s.work)
+        b = self.s.browser
+        with patch.object(self.s, "play") as play:
+            b.scan.loaded[JOB] -= 21
+            b.verify(ROWS[0])
+            b.verify(ROWS[1])
+            self.wait(self.s.work)
+            play.assert_called_once_with(GAME, JOB)
+            self.assertEqual(self.s.api.servers.call_count, 2)
+            self.assertTrue(self.s.api.servers.call_args.kwargs["fresh"])
+            play.reset_mock()
+            self.s.api.servers.return_value = (ROWS[1:], "")
+            b.scan.loaded[JOB] -= 21
+            b.verify(ROWS[0])
+            self.wait(self.s.work)
+            play.assert_not_called()
+
+    def test_failed_or_repeated_refresh_keeps_valid_rows(self):
+        self.s.api.servers = Mock(side_effect=[(ROWS, "more"), ApiError("Limit list serwerów.")])
+        self.s.browse(GAME)
+        self.wait(self.s.work)
+        b = self.s.browser
+        b.reload.click()
+        b.reload.click()
+        self.wait(self.s.work)
+        self.assertEqual(self.s.api.servers.call_count, 2)
+        self.assertEqual(b.eligible(), ROWS)
+        self.assertEqual(b.scan.cursor, "more")
+        self.assertEqual(b.scan.state, "rate")
+
     def test_search_favourite_and_real_join_button(self):
         self.s.api.discover = Mock(return_value=[GAME])
         self.s.api.icons = Mock(return_value={})
@@ -112,7 +186,7 @@ class SoberProTests(unittest.TestCase):
         self.wait(self.s.work)
         self.s.browser.more.click()
         self.wait(self.s.work)
-        self.s.api.servers.assert_called_with(101, False, "cursor", fresh=False, hide_full=True, stop=self.s.browser.scan.stop)
+        self.s.api.servers.assert_called_with(101, False, "cursor", fresh=False, hide_full=True, stop=self.s.browser.scan.stop, preflight=False)
         APP.processEvents()  # Qt queues visibility changes for newly inserted rows.
         target = next(
             b

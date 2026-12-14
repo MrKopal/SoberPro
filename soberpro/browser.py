@@ -3,8 +3,8 @@
 from dataclasses import asdict, replace
 import time
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QCheckBox, QSpinBox, QVBoxLayout, QWidget
+from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtWidgets import QCheckBox, QScrollArea, QSpinBox, QVBoxLayout, QWidget
 
 from .servers import Filters, MODES, Scan, choose
 from .ui import Choice, button, label, row
@@ -19,7 +19,11 @@ class Browser(QWidget):
         self.s, self.compact = suite, compact
         self.setObjectName("page")
         self.game = None
-        self.scan = Scan(suite.discovery, suite.work, self.render)
+        self.retry_timer = QTimer(self)
+        self.retry_timer.setInterval(500)
+        self.retry_timer.timeout.connect(self.retry_tick)
+        self.pending_retry = None
+        self.scan = Scan(suite.discovery, suite.work, self.render, self.defer)
         self.editing = False
         self.offset = 0
         self.hopping = False
@@ -97,6 +101,54 @@ class Browser(QWidget):
         self.apply(Filters())
         self.render()
 
+    def show_status(self):
+        view = self.parentWidget()
+        while view and not isinstance(view, QScrollArea):
+            view = view.parentWidget()
+        if view:
+            view.ensureWidgetVisible(self.status, 0, 85)
+
+    def defer(self, resume):
+        delay = self.s.api.server_wait()
+        if not self.isVisible() or not 0 < delay <= 61:
+            return False
+        self.pending_retry = (self.scan.stop, resume, time.monotonic() + 62)
+        self.retry_timer.start()
+        self.retry_tick()
+        self.show_status()
+        return True
+
+    def stop_retry(self):
+        self.retry_timer.stop()
+        self.pending_retry = None
+
+    def retry_tick(self):
+        if not self.pending_retry:
+            return
+        stop, resume, deadline = self.pending_retry
+        if not self.isVisible() or stop.is_set() or stop is not self.scan.stop:
+            self.stop_retry()
+            return
+        delay = self.s.api.server_wait()
+        if time.monotonic() + delay > deadline:
+            self.stop_retry()
+            self.scan.state = "rate"
+            self.scan.error = "Limit został wydłużony. Spróbuj ponownie później."
+            self.render()
+            return
+        if delay > 0:
+            action = "Sprawdzę serwer i dołączę" if self.scan.state == "checking" else "Wznowię pobieranie"
+            self.status.setText(f"Limit Roblox. {action} za {int(delay) + 1} s. Możesz anulować.")
+            return
+        self.stop_retry()
+        self.status.setText("Ponawiam zapytanie do Roblox…")
+        resume()
+
+    def hideEvent(self, event):
+        if self.pending_retry or self.scan.state == "checking":
+            self.scan.cancel()
+        super().hideEvent(event)
+
     def key(self):
         return "browser:" + (
             f"u{self.game.universe}" if self.game.universe else f"p{self.game.place}"
@@ -162,7 +214,7 @@ class Browser(QWidget):
         self.scan.start(self.game.place, self.filters(), fresh)
 
     def first(self):
-        if self.game:
+        if self.game and self.scan.state not in ("search", "checking"):
             self.start(True)
 
     def refresh(self):
@@ -175,7 +227,7 @@ class Browser(QWidget):
         self.render()
 
     def reset(self):
-        self.apply(Filters(full=self.hopping, current=self.hopping))
+        self.apply(Filters(current=self.hopping))
         self.changed()
 
     def exact(self, n):
@@ -194,8 +246,6 @@ class Browser(QWidget):
             self.s.store.configure(self.key(), asdict(f))
         if self.strategy in ("fewest", "most"):
             self.strategy = "most" if f.descending else "fewest"
-        if self.scan.state == "search":
-            self.scan.cancel()
         if (f.descending, f.full) != (
             self.scan.desc,
             self.scan.full,
@@ -207,7 +257,18 @@ class Browser(QWidget):
             self.render()
 
     def turn(self, step):
-        self.offset = max(0, self.offset + self.SIZE * step)
+        if self.scan.state == "checking":
+            return
+        target = max(0, self.offset + self.SIZE * step)
+        if step > 0 and target >= len(self.eligible()):
+            if self.scan.cursor:
+                def advance():
+                    if self.offset + self.SIZE == target and target < len(self.eligible()):
+                        self.offset = target
+
+                self.scan.more(advance=advance)
+            return
+        self.offset = target
         self.render()
 
     def previous(self):
@@ -266,12 +327,13 @@ class Browser(QWidget):
             )
 
     def verify(self, selected, hop=False, *, select=None):
-        if self.s.launcher.busy or self.scan.state == "checking":
+        if self.s.launcher.busy or self.scan.state in ("search", "checking"):
             return
         generation = self.s.launcher.generation
         visit = self.s.visit
 
         def ready(fresh):
+            self.detail.setText("Liczba graczy może się zmienić podczas łączenia.")
             if (
                 generation != self.s.launcher.generation
                 or self.s.launcher.busy
@@ -290,15 +352,21 @@ class Browser(QWidget):
                     "Serwer zniknął z tej strony, jest pełny lub zmienił liczbę graczy. Odśwież wyniki."
                 )
 
-        if selected.job not in self.scan.rows or time.monotonic() - self.scan.loaded[selected.job] > 20:
-            self.detail.setText("Lista nieaktualna. Odśwież ją i ponownie wybierz serwer.")
-        elif self.filters().mode == "all":
+        if selected.job not in self.scan.rows:
+            self.detail.setText("Serwer nie jest już na liście. Odśwież wyniki.")
+            return
+        stale = time.monotonic() - self.scan.loaded[selected.job] > 20
+        if not stale and self.filters().mode == "all":
             ready(self.scan.rows[selected.job])
         else:
+            self.detail.setText("Odświeżam dane serwera przed połączeniem…")
             self.scan.verify(selected.job, ready, select=select)
+            self.show_status()
 
     def render(self):
         scan = self.scan
+        if self.pending_retry and (self.pending_retry[0].is_set() or self.pending_retry[0] is not scan.stop):
+            self.stop_retry()
         clear(self.results)
         if self.game and not self.capacity and scan.rows:
             self.bounds(max(s.capacity for s in scan.rows.values()))
@@ -313,16 +381,21 @@ class Browser(QWidget):
             bool(self.game and not self.compact and self.s.store.last_server(self.game.place))
         )
         checking = scan.state == "checking"
-        self.cancel.setVisible(scan.state in ("search", "checking"))
+        busy = scan.state in ("search", "checking")
+        if not checking and self.detail.text().startswith("Odświeżam"):
+            self.detail.setText("Liczba graczy może się zmienić podczas łączenia.")
+        self.cancel.setVisible(busy)
         self.more.setVisible(
             bool(scan.cursor and scan.state in ("paused", "cancelled", "error", "rate"))
         )
-        self.reload.setEnabled(bool(self.game) and not checking)
+        self.reload.setEnabled(bool(self.game) and not busy)
         rows = self.eligible() if self.game else []
         if self.offset >= len(rows):
             self.offset = 0
-        self.forward.setEnabled(self.offset + self.SIZE < len(rows))
-        self.back.setEnabled(self.offset > 0)
+        local_next = self.offset + self.SIZE < len(rows)
+        self.forward.setEnabled(not checking and (local_next or bool(scan.cursor and not busy)))
+        self.forward.setToolTip("Następne wyniki" if local_next else "Pobierz kolejną stronę z Roblox")
+        self.back.setEnabled(self.offset > 0 and not checking)
         self.page.setText(
             f"{self.offset + 1}–{min(self.offset + self.SIZE, len(rows))} z {len(rows)}"
             if rows
@@ -335,7 +408,7 @@ class Browser(QWidget):
                 "Wybór spośród sprawdzonych serwerów. Najpierw pomijamy niedawno odwiedzone."
             )
         for b in (self.random_btn, self.join):
-            b.setEnabled(bool(self.game) and not checking)
+            b.setEnabled(bool(self.game) and not busy and bool(rows))
         if not self.game:
             self.status.setText("Wybierz „Serwery” przy grze w katalogu lub ulubionych.")
             return
@@ -366,7 +439,7 @@ class Browser(QWidget):
             ident.setToolTip(server.job)
             occupancy = f"{server.playing} / {server.capacity}"
             join = button("Dołącz", lambda srv=server: self.verify(srv))
-            join.setEnabled(not checking and server.playing < server.capacity)
+            join.setEnabled(not busy and server.playing < server.capacity)
             join.setAccessibleName("Dołącz do " + server.job)
             row(
                 box,

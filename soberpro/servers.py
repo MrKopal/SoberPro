@@ -80,16 +80,17 @@ def choose(rows, active, visited, strategy="random"):
 
 
 class Discovery:
-    """Shared short-lived cache. A preflight always bypasses the cache."""
+    """Shared short-lived cache. Prefer new data for preflight when the request budget permits."""
 
     def __init__(self, api):
         self.api = api
 
-    def page(self, place, descending, cursor, full, stop, fresh=False):
+    def page(self, place, descending, cursor, full, stop, fresh=False, *, preflight=False):
         if stop.is_set():
             raise ApiError("Anulowano.")
         return self.api.servers(
-            place, descending, cursor, hide_full=full, stop=stop, fresh=fresh
+            place, descending, cursor, hide_full=full, stop=stop, fresh=fresh,
+            preflight=preflight,
         )
 
     def public_target(self, place, job, stop):
@@ -112,11 +113,11 @@ class Discovery:
 class Scan:
     """One generation per scan. Only the Qt thread consumes and advances cursors."""
 
-    # Production endpoint advertised 3 requests per 60 seconds. Reserve a join check.
-    BATCH = 1
+    # Fetch one page per user action, even when a filter has no matches.
     LIMIT = 30
 
-    def __init__(self, service, workers, changed):
+    def __init__(self, service, workers, changed, defer=None):
+        self.defer = defer
         self.service, self.workers, self.changed = service, workers, changed
         self.stop = threading.Event()
         self.rows, self.sources, self.loaded = {}, {}, {}
@@ -127,15 +128,21 @@ class Scan:
 
     def start(self, place, filters, fresh=False):
         self.stop.set()
-        self.stop = threading.Event()
-        self.place, self.desc, self.full = place, filters.descending, filters.full
+        # Keep a usable snapshot until a manual reload of the same query succeeds.
+        query = (place, filters.descending, filters.full)
+        replace = bool(fresh and self.pages and query == (self.place, self.desc, self.full))
+        self.place, self.desc, self.full = query
+        if not replace:
+            self.clear()
+        self.state = "idle"
+        self.more(fresh, replace=replace)
+
+    def clear(self):
         self.rows.clear()
         self.sources.clear()
         self.loaded.clear()
         self.pages.clear()
         self.cursor = ""
-        self.state = "idle"
-        self.more(fresh)
 
     def cancel(self):
         self.stop.set()
@@ -143,7 +150,7 @@ class Scan:
             self.state = "cancelled"
             self.changed()
 
-    def more(self, fresh=False):
+    def more(self, fresh=False, *, replace=False, advance=None):
         if self.state in ("search", "checking", "done", "limit"):
             return
         self.stop.set()
@@ -151,9 +158,9 @@ class Scan:
         self.error = ""
         self.state = "search"
         self.changed()
-        self.fetch(self.BATCH, fresh)
+        self.fetch(fresh, replace, advance)
 
-    def submit(self, cursor, fresh, callback):
+    def submit(self, cursor, fresh, callback, *, preflight=False, retry=True):
         stop = self.stop
         params = self.place, self.desc, cursor, self.full, stop, fresh
 
@@ -161,18 +168,26 @@ class Scan:
             if stop.is_set() or stop is not self.stop:
                 return
             if error or not page:
+                if retry and self.defer and error and error.startswith("Limit "):
+                    def resume():
+                        if not stop.is_set() and stop is self.stop:
+                            self.submit(cursor, fresh, callback, preflight=preflight, retry=False)
+                    if self.defer(resume):
+                        return
                 self.error = error or "Błąd odczytu strony."
                 self.state = "rate" if "Limit " in self.error else "error"
                 self.changed()
                 return
             callback(*page)
 
-        self.workers.submit(lambda: self.service.page(*params), done)
+        self.workers.submit(lambda: self.service.page(*params, preflight=preflight), done)
 
-    def fetch(self, remaining, fresh):
-        cursor = self.cursor
+    def fetch(self, fresh, replace, advance):
+        cursor = "" if replace else self.cursor
 
         def received(rows, token):
+            if replace:
+                self.clear()
             self.pages.add(cursor)
             for row in rows:
                 self.rows[row.job] = row
@@ -183,11 +198,11 @@ class Scan:
                 self.state = "done"
             elif token in self.pages or len(self.pages) >= self.LIMIT:
                 self.state, self.cursor = "limit", ""
-            elif remaining == 1:
+            else:
                 self.state = "paused"
+            if advance:
+                advance()
             self.changed()
-            if self.state == "search" and not self.stop.is_set():
-                self.fetch(remaining - 1, fresh)
 
         self.submit(cursor, fresh, received)
 
@@ -197,12 +212,16 @@ class Scan:
         self.stop.set()
         self.stop = threading.Event()
         previous = self.state
+        self.error = ""
         self.state = "checking"
         self.changed()
         source = self.sources[job]
 
         def checked(rows, _token):
-            self.state = "paused" if previous == "search" and self.cursor else previous
+            if previous in ("rate", "error", "cancelled", "search"):
+                self.state = "paused" if self.cursor else "done"
+            else:
+                self.state = previous
             # Replace the complete page. Other jobs can disappear or move too.
             for old, origin in list(self.sources.items()):
                 if origin == source:
@@ -214,4 +233,4 @@ class Scan:
             self.changed()
             ready(select(rows) if select else self.rows.get(job))
 
-        self.submit(source, True, checked)
+        self.submit(source, True, checked, preflight=True)

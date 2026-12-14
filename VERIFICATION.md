@@ -1,3 +1,63 @@
+# Weryfikacja SoberPro 2.1.4
+
+Kod aplikacji odpowiada rc2 z uaktualnionym numerem wersji. Na Fedorze
+i w kontenerze Void Linux glibc pakiet rc2 przeszedł po 134 testy.
+Testy zmiany serwera z nakładki używały klienta testowego. Fizyczna
+konfiguracja hybrydowa Intel i NVIDIA pozostaje niezweryfikowana.
+
+## F9 i budżet zapytań Roblox
+
+W rc1 dwa zapytania widoku głównego i pobranie listy w F9 wyczerpywały
+limit. Kliknięcie serwera z filtrem wymagało czwartego zapytania i nie
+uruchamiało menedżera sesji. Odtworzono błąd z filtrem „dokładnie 1”.
+
+W rc2 weryfikacja preferuje nowy odczyt. Przy wykorzystaniu lokalnego
+limitu można ponownie sprawdzić wynik z identycznego URL przez maksymalnie
+10 sekund. Odpowiedź HTTP 429 blokuje ten skrót. Przy starszych danych
+panel pokazuje odliczanie i ponawia odczyt raz. Zmiana widoku lub filtra
+anuluje oczekującą weryfikację. Długi limit nie pozostawia aktywnego zlecenia.
+
+Na Fedorze wykonano testy regresji oraz próbę w odizolowanym X11 z oknami
+i procesami testowymi, obsługą WM_DELETE_WINDOW, pidfd, F8, F9, zgodą na
+restart i osobnym przełączeniem automatycznym. Sprawdzono ID obu celów
+w argumentach procesu oraz powrót nakładki przepuszczającej kliknięcia.
+Osobna próba pobrała publiczną listę 100 serwerów MM2 i przekazała
+wybrany cel do klienta testowego. W rc2 nie uruchamiano gry na koncie.
+Testy z rzeczywistą grą poniżej dotyczą poprzedniej wersji.
+
+# Weryfikacja SoberPro 2.1.4-rc1
+
+## Naprawa startu i wyboru serwera
+
+Na Fedorze 45, KDE z XWayland, Flatpaku 1.18.6 i Soberze 1.8.0 próba
+sterownika zakończyła się prawidłowo. Flatpak nadal zwracał wiersz próby
+przez około 3,28 s. Wersja 2.1.3 zakończyła żądanie po 115 ms bez startu.
+Po poprawce ten sam test uruchomił ścieżkę startową raz, po 3,232 s.
+Zastosowano asynchroniczną kontrolę tego samego PID z limitem 10 s.
+Wymagany jest brak instancji, brak okien i działający X11. Odmowa lub
+anulowanie nie wywołuje kolejnego startu. Wybrany plan można wykorzystać
+ponownie tylko przy restarcie własnego klienta i zgodnym planie sterownika.
+
+| Próba | Wynik |
+| --- | --- |
+| Rzeczywista gra z NVIDIA PRIME | PASS na RTX 4060. Dodano do wykazu wykrytych kart symulowaną pozycję Intel, aby uruchomić ścieżkę hybrydową. Nie zmieniano systemu ani sterownika |
+| MM2, ręcznie wybrana instancja | PASS, 9,340 s łącznie z testem GPU |
+| MM2, zmiana na drugi serwer | PASS, 6,479 s. Zamknięcie 0,807 s, od wyjścia do startu 0,022 s, start 3,537 s, potwierdzenie 2,019 s |
+| Cel i nakładka | W obu przypadkach potwierdzono miejsce, identyfikator serwera, proces oraz widoczną nakładkę przepuszczającą kliknięcia. Maksymalnie jedna instancja w próbkach. Po próbie brak gry |
+| Identyfikacja GPU | Oba logi gry wskazały Vulkan 10de:2882. Liczniki DRM i środowisko procesu potomnego nie potwierdziły renderowania. Nowy odczyt identyfikatora sprawdzono na obu zapisanych logach po sesji |
+| API i lista | 100 wyników w jednym żądaniu dla dwóch połączeń. Nagłówek serwera potwierdził 3 żądania na 60 s. Kolejna strona, odświeżenie, zmiany filtrów i ponowna kontrola celu sprawdzone w testach GUI |
+| Regresja na Fedorze | 127/127 testów w sesji KWin, 4/4 testy Bats i ShellCheck bez błędów |
+| Void Linux glibc x86_64 | 127/127 testów z archiwum w kontenerze bez uprawnień administratora na hoście. Xvfb, Python 3.14.10, Qt 6.11.2, PyQt 6.11.0 i Flatpak 1.18.6 z XBPS. Bez uruchamiania gry w kontenerze |
+| Instalacja na obu systemach | Czysta instalacja z tar.gz i aktualizacja 2.1.3 z tar. Sprawdzono plik pulpitu, panel, polecenia IPC, zachowanie testowego wyboru GPU, skrótu F10 i motywu oraz odinstalowanie z zachowaniem ustawień |
+| Void Linux na laptopie, fizyczna hybryda Intel i GTX 1650 | UNVERIFIED. Brak potwierdzenia na fizycznej konfiguracji hybrydowej |
+
+Na laptopie uruchom `~/.local/bin/soberpro diagnose`. W ustawieniach sprawdź
+listę kart i czy Sober jest dostępny przez XWayland. Porównaj tryb systemowy,
+ręczny i automatyczny przy zamkniętym kliencie. Po starcie wybierz Odśwież
+w ustawieniach grafiki, sprawdź model Vulkan, potem przejdź na drugi serwer.
+Przy jednej widocznej karcie używany jest domyślny wybór systemu. Testy
+uruchamiania prowadź tylko w swojej sesji. Zachowaj lokalne logi dla siebie.
+
 # Weryfikacja SoberPro 2.1.3
 
 ## Quick Overlay · 14 grudnia 2026

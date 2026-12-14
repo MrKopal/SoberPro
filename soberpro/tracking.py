@@ -1,4 +1,4 @@
-"""Extract only place/job/universe IDs and connection transitions from current Sober logs."""
+"""Extract game and Vulkan device IDs and connection transitions from current Sober logs."""
 
 import re
 from dataclasses import dataclass
@@ -8,6 +8,9 @@ from .roblox import job_id, number
 
 JOIN = re.compile(r"\[FLog::Output\] ! Joining game '([0-9a-fA-F-]+)' place ([0-9]+)\b")
 STAMP = re.compile(r"Roblox: (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?)Z")
+VULKAN = re.compile(
+    r"\[FLog::Graphics\] Vulkan Device: Vendor ([0-9a-fA-F]{4}) Device ([0-9a-fA-F]{4})\s*$"
+)
 LEAVE = (
     "[FLog::SingleSurfaceApp] leaveUGCGameInternal",
     "[FLog::Network] Time to disconnect replication data:",
@@ -25,20 +28,32 @@ class Visit:
 
 class LogReader:
     def __init__(self):
+        self.vulkan_id = None
         self.identity = None
         self.offset = 0
         self.pending = self.active = None
 
+    @staticmethod
+    def current(line, since):
+        if not since:
+            return True
+        stamp = STAMP.search(line)
+        try:
+            return bool(stamp and datetime.fromisoformat(stamp[1] + "+00:00").timestamp() >= since)
+        except (ValueError, OverflowError, OSError):
+            return False
+
     def consume(self, line, since=0):
         if any(event in line for event in LEAVE):
             self.pending = self.active = None
+        elif match := VULKAN.search(line):
+            if self.current(line, since):
+                self.vulkan_id = f"{match[1]}:{match[2]}".lower()
         elif match := JOIN.search(line):
             self.pending = self.active = None
             try:
-                if since:
-                    stamp = STAMP.search(line)
-                    if not stamp or datetime.fromisoformat(stamp[1] + "+00:00").timestamp() < since:
-                        return
+                if not self.current(line, since):
+                    return
                 self.pending = Visit(number(match[2]), job_id(match[1]))
             except (ValueError, OverflowError):
                 return
