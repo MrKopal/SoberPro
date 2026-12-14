@@ -277,7 +277,7 @@ def main():
         f"Exec={desktop_quote(bin_path)} show %u\n"
         f"Icon={icon_name}\nStartupWMClass=soberpro\nTerminal=false\nCategories=Game;\n"
         "MimeType=x-scheme-handler/roblox;x-scheme-handler/roblox-player;\n"
-        "Actions=launch;\n\n[Desktop Action launch]\nName=Launch Roblox\n"
+        "Actions=launch;\n\n[Desktop Action launch]\nName=Uruchom Roblox\n"
         f"Exec={desktop_quote(bin_path)} launch\n"
     ).encode()
     # Keep existing URI associations and panel pins, without a second menu entry.

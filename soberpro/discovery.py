@@ -1,6 +1,7 @@
 """Explorer and cursor-based public server browser."""
 
 import random
+import threading
 import time
 from dataclasses import replace
 
@@ -44,6 +45,7 @@ class Explorer(Page):
         self.results = QVBoxLayout()
         self.content.addLayout(self.results)
         self.generation = 0
+        self.stop = threading.Event()
         self.games = {}
         self.stars = {}
         self.images = {}
@@ -56,6 +58,12 @@ class Explorer(Page):
             return
         self.field.setText(str(query))
         self.search()
+
+    def cancel(self):
+        self.stop.set()
+        self.generation += 1
+        if self.loading:
+            self.render(None, "Wyszukiwanie anulowane.")
 
     def search(self):
         if self.loading:
@@ -79,7 +87,13 @@ class Explorer(Page):
             block.addWidget(meter(0, 1, "Wczytywanie"))
             block.addSpacing(36)
         self.info.setText("Wyszukiwanie w Roblox…")
-        self.s.work.submit(lambda: self.s.api.discover(text), self.render)
+        self.stop.set()
+        stop = self.stop = threading.Event()
+        version = self.generation
+        self.s.work.submit(
+            lambda: self.s.api.discover(text, stop=stop),
+            lambda games, error: self.render(games, error) if version == self.generation else None,
+        )
 
     def render(self, games, error):
         self.loading = False
@@ -198,6 +212,8 @@ class Browser(Page):
         self.servers = []
         self.next = ""
         self.version = 0
+        self.stop = threading.Event()
+        self.loaded = 0
         self.loading = False
         self.title = note("Wybierz grę w katalogu.", "title")
         row(self.content, self.title, button("Wybierz grę", lambda: self.s.go(2)))
@@ -212,7 +228,7 @@ class Browser(Page):
         self.filter.addItems(["Dowolne", "0–2 graczy", "Co najmniej 75%"])
         self.filter.setAccessibleName("Zapełnienie")
         self.filter.currentIndexChanged.connect(self.render)
-        self.reload = button("", self.first, "refresh", "Odśwież od pierwszej strony")
+        self.reload = button("", lambda: self.fetch([""], fresh=True), "refresh", "Odśwież od pierwszej strony")
         row(self.options, self.sort, self.filter, None, self.reload)
         self.exclude = QCheckBox("Pomiń odwiedzone w ciągu 24 godz.")
         self.exclude.toggled.connect(self.render)
@@ -249,10 +265,16 @@ class Browser(Page):
     def first(self):
         self.fetch([""])
 
-    def fetch(self, cursors):
+    def cancel(self):
+        self.stop.set()
+        self.version += 1
+        self.loading = False
+
+    def fetch(self, cursors, *, fresh=False):
         if not self.game:
             return
-        self.version += 1
+        self.cancel()
+        stop = self.stop = threading.Event()
         version, place, desc = self.version, self.game.place, bool(self.sort.currentIndex())
         self.loading = True
         self.servers, self.next = [], ""
@@ -263,13 +285,14 @@ class Browser(Page):
                 return
             self.loading = False
             if result:
+                self.loaded = time.monotonic()
                 self.cursors = cursors
                 self.servers, self.next = result
             self.render()
             if error:
                 self.status.setText(error)
 
-        self.s.work.submit(lambda: self.s.api.servers(place, desc, cursors[-1]), complete)
+        self.s.work.submit(lambda: self.s.api.servers(place, desc, cursors[-1], fresh=fresh, stop=stop), complete)
 
     def eligible(self):
         visited = set()
@@ -287,10 +310,18 @@ class Browser(Page):
         last = self.s.visit.job if self.s.visit else recent[0]["job"] if recent else None
         self.choose([server for server in self.eligible() if server.job != last])
 
+    def join(self, server):
+        if server not in self.servers or self.loading:
+            return
+        if time.monotonic() - self.loaded > 20:
+            self.status.setText("Lista nieaktualna. Odśwież ją i ponownie wybierz serwer.")
+            return
+        self.s.play(self.game, server.job)
+
     def choose(self, pool):
         pool = [s for s in pool if s.playing < s.capacity]
         if pool:
-            self.s.play(self.game, random.choice(pool).job)
+            self.join(random.choice(pool))
         else:
             self.s.notify("Brak wolnych serwerów spełniających warunki na tej stronie.")
 
@@ -318,7 +349,7 @@ class Browser(Page):
             ident = label(server.job[:8], "section")
             ident.setToolTip(server.job)
             occupancy = f"{server.playing} / {server.capacity}"
-            join = button("Dołącz", lambda srv=server: self.s.play(self.game, srv.job))
+            join = button("Dołącz", lambda srv=server: self.join(srv))
             join.setEnabled(server.playing < server.capacity)
             join.setAccessibleName(f"Dołącz do {server.job}")
             row(

@@ -91,6 +91,14 @@ class SwitchingTests(unittest.TestCase):
         self.assertEqual(self.finished, [True])
         self.assertEqual(len(self.manager.timing), 3)
 
+    def test_no_log_observer_cannot_claim_join(self):
+        self.empty()
+        self.manager.can_observe = False
+        self.manager.start(URL, internal=True)
+        self.x.games.return_value = [Mock(xid=70)]
+        self.manager.verify()
+        self.assertEqual(self.finished, [False])
+
     def test_place_only_needs_real_connection(self):
         self.empty()
         self.manager.start(join_url(101), internal=True)

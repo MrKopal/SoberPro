@@ -198,7 +198,7 @@ class MainWindow(QMainWindow):
         self.notice = label("", "muted")
         self.notice.setWordWrap(True)
         self.notice.setMaximumWidth(250)
-        self.launch = button("  Launch Roblox", lambda: self.launch_requested.emit(""))
+        self.launch = button("  Uruchom Roblox", lambda: self.launch_requested.emit(""))
         self.launch.setObjectName("launch")
         self.launch.setIconSize(QSize(20, 20))
         self.launch.setFixedSize(244, 49)
@@ -474,7 +474,7 @@ class MainWindow(QMainWindow):
         if busy:
             self.notice.clear()
         self.launch.setEnabled(not busy)
-        self.launch.setText("  Uruchamianie…" if busy else "  Launch Roblox")
+        self.launch.setText("  Uruchamianie…" if busy else "  Uruchom Roblox")
 
     def launch_finished(self, success):
         if success:

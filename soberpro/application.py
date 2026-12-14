@@ -191,6 +191,10 @@ class SoberPro(QWidget):
         self.overview.hero.update()
 
     def go(self, index):
+        if index != 3:
+            self.browser.cancel()
+        if index != 2:
+            self.explorer.cancel()
         self.nav.button(index).setChecked(True)
         self.stack.setCurrentIndex(index)
         if index != 1:

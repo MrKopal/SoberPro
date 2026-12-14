@@ -2,16 +2,20 @@
 
 import http.client
 import json
+import random
 import re
 import threading
 import time
-from collections import OrderedDict
+from collections import OrderedDict, deque
+from concurrent.futures import Future
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID, uuid4
+
+from . import __version__
 
 
 class ApiError(Exception):
@@ -100,7 +104,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def download(url):
-    request = Request(url, headers={"User-Agent": "SoberPro/2.0 (Linux)"})
+    request = Request(url, headers={"User-Agent": f"SoberPro/{__version__} (Linux)"})
     with build_opener(NoRedirect).open(request, timeout=6) as response:
         body = response.read(2_000_001)
         if len(body) > 2_000_000:
@@ -129,18 +133,49 @@ class Client:
         self.lock = threading.Lock()
         self.resume = {}
 
-    def request(self, url, ttl=90, binary=False, key=None):
-        host = urlsplit(url).hostname
+        self.pending = {}
+        self.pages = deque()
+
+    def request(self, url, ttl=90, binary=False, key=None, *, fresh=False, stop=None):
         key = key or url
+        if self.cancelled.is_set() or (stop and stop.is_set()):
+            raise ApiError("Anulowano.")
+        with self.lock:
+            expiry, value = self.cache.get(key, (0, None))
+            if not fresh and expiry > time.monotonic():
+                return value
+            future = self.pending.get(key)
+            if future is None:
+                self.pending[key] = owner = Future()
+        if future is not None:
+            return future.result()
+        try:
+            result = self._request(url, ttl, binary, key, stop)
+            owner.set_result(result)
+            return result
+        except Exception as exc:
+            owner.set_exception(exc)
+            raise
+        finally:
+            with self.lock:
+                del self.pending[key]
+
+    def _request(self, url, ttl, binary, key, stop):
+        host = urlsplit(url).hostname
         for attempt in range(3):
-            if self.cancelled.is_set():
+            if self.cancelled.is_set() or (stop and stop.is_set()):
                 raise ApiError("Anulowano.")
             with self.lock:
-                expiry, value = self.cache.get(key, (0, None))
-                if expiry > time.monotonic():
-                    return value
-                if self.resume.get(host, 0) > time.monotonic():
-                    raise ApiError("Limit zapytań Roblox. Spróbuj ponownie później.")
+                now = time.monotonic()
+                if self.resume.get(host, 0) > now:
+                    raise ApiError(f"Limit zapytań Roblox. Odczekaj {int(self.resume[host]-now)+1} s.")
+                if host == "games.roblox.com" and "/servers/" in urlsplit(url).path:
+                    while self.pages and now - self.pages[0] >= 60:
+                        self.pages.popleft()
+                    if len(self.pages) >= 3:
+                        wait = int(60 - (now - self.pages[0])) + 1
+                        raise ApiError(f"Limit list serwerów. Odczekaj {wait} s.")
+                    self.pages.append(now)
             try:
                 raw = self.fetch(url)
                 value = raw if binary else json.loads(raw)
@@ -158,8 +193,12 @@ class Client:
                         )
                     except (ValueError, TypeError, OverflowError, OSError):
                         seconds = 60
+                    reset = (exc.headers or {}).get("x-ratelimit-reset", "")
+                    if reset.isdigit() and len(reset) <= 8:
+                        seconds = max(seconds, int(reset))
                     with self.lock:
-                        self.resume[host] = time.monotonic() + max(seconds, 1)
+                        self.resume[host] = max(self.resume.get(host, 0),
+                                                time.monotonic() + max(seconds, 1))
                     raise ApiError("Limit zapytań Roblox. Spróbuj później.") from None
                 if exc.code == 404:
                     return {}
@@ -177,7 +216,7 @@ class Client:
                             self.cache.popitem(last=False)
                 return value
             if attempt < 2:
-                self.sleep(0.5 * 2**attempt)
+                (stop.wait if stop else self.sleep)(0.5 * 2**attempt + random.uniform(0, 0.2))
         raise ApiError("Brak połączenia z Roblox. Sprawdź sieć i spróbuj ponownie.")
 
     def image(self, url):
@@ -186,14 +225,14 @@ class Client:
         raw = self.request(url, 900, binary=True)
         return raw if isinstance(raw, bytes) and raw.startswith(b"\x89PNG\r\n\x1a\n") else b""
 
-    def discover(self, text):
+    def discover(self, text, *, stop=None):
         kind, query = lookup(text)
         place = None
         if kind == "search":
             result = self.request(
                 "https://apis.roblox.com/search-api/omni-search?"
                 + urlencode({"searchQuery": query, "sessionId": uuid4()}),
-                key=("search", query),
+                key=("search", query), stop=stop,
             )
             if not isinstance(result.get("searchResults"), list):
                 raise ApiError("Wyszukiwanie niedostępne. Podaj adres gry lub ID.")
@@ -211,7 +250,7 @@ class Client:
         elif kind == "universe":
             ids = [query]
         else:
-            result = self.request(f"https://apis.roblox.com/universes/v1/places/{query}/universe")
+            result = self.request(f"https://apis.roblox.com/universes/v1/places/{query}/universe", stop=stop)
             if result.get("universeId"):
                 ids, place = [number(result["universeId"])], query
             else:
@@ -219,7 +258,7 @@ class Client:
         if not ids:
             return []
         joined = ",".join(map(str, ids))
-        games = self.request("https://games.roblox.com/v1/games?universeIds=" + joined)
+        games = self.request("https://games.roblox.com/v1/games?universeIds=" + joined, stop=stop)
         found = {}
         for item in games.get("data") or []:
             try:
@@ -256,7 +295,7 @@ class Client:
             and artwork_url(item.get("imageUrl"))
         }
 
-    def servers(self, place, descending=False, cursor=""):
+    def servers(self, place, descending=False, cursor="", *, fresh=False, stop=None):
         params = {
             "sortOrder": "Desc" if descending else "Asc",
             "limit": 50,
@@ -267,7 +306,7 @@ class Client:
         result = self.request(
             f"https://games.roblox.com/v1/games/{number(place)}/servers/Public?"
             + urlencode(params),
-            ttl=0,
+            ttl=10, fresh=fresh, stop=stop,
         )
         if not isinstance(result.get("data"), list):
             raise ApiError("Nie udało się odczytać listy serwerów.")

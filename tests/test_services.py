@@ -1,4 +1,6 @@
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 import os
 import sqlite3
 import tempfile
@@ -68,10 +70,38 @@ class ServiceTests(unittest.TestCase):
         c = Client(Mock(side_effect=TimeoutError), sleep)
         with self.assertRaises(ApiError):
             c.discover("game")
-        self.assertEqual([x.args[0] for x in sleep.call_args_list], [0.5, 1])
+        self.assertEqual(sleep.call_count, 2)
+        for call, base in zip(sleep.call_args_list, [0.5, 1]):
+            self.assertTrue(base <= call.args[0] <= base + 0.2)
         for raw in (b"{", b"[]", b"{}"):
             with self.assertRaises(ApiError):
                 Client(lambda _, raw=raw: raw).discover("game")
+
+    def test_shared_page_and_budget(self):
+        entered, release = threading.Event(), threading.Event()
+
+        def page(url):
+            entered.set()
+            self.assertTrue(release.wait(2))
+            return b'{"data":[]}'
+
+        fetch = Mock(side_effect=page)
+        c = Client(fetch)
+        with ThreadPoolExecutor(2) as pool:
+            first = pool.submit(c.servers, 101)
+            self.assertTrue(entered.wait(2))
+            second = pool.submit(c.servers, 101)
+            release.set()
+            self.assertEqual(first.result(), second.result())
+        c.servers(101)
+        fetch.assert_called_once()
+        c.servers(101, fresh=True)
+        c.servers(101, cursor="page")
+        with self.assertRaisesRegex(ApiError, "Limit"):
+            c.servers(101, cursor="third")
+        with self.assertRaisesRegex(ApiError, "Anulowano"):
+            c.servers(101, stop=release)
+        self.assertEqual(fetch.call_count, 3)
 
     def test_rate_limit(self):
         fetch = Mock(side_effect=HTTPError("", 429, "", {"Retry-After": "30"}, None))

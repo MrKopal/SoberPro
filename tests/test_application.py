@@ -65,6 +65,22 @@ class SoberProTests(unittest.TestCase):
         self.w.switch.click()
         self.assertFalse(self.cfg.enabled)
 
+    def test_obsolete_results_and_expired_selection(self):
+        with patch.object(self.s.work, "submit") as submit, patch.object(self.s, "play") as play:
+            self.s.browse(GAME)
+            stop = self.s.browser.stop
+            complete = submit.call_args.args[1]
+            self.s.go(0)
+            self.assertTrue(stop.is_set())
+            complete((ROWS, "cursor"), "")
+            self.assertFalse(self.s.browser.servers)
+            self.s.browse(GAME)
+            submit.call_args.args[1]((ROWS, ""), "")
+            self.s.browser.loaded -= 21
+            self.s.browser.join(ROWS[0])
+            play.assert_not_called()
+            self.assertIn("Odśwież", self.s.browser.status.text())
+
     def test_search_favourite_and_real_join_button(self):
         self.s.api.discover = Mock(return_value=[GAME])
         self.s.api.icons = Mock(return_value={})
@@ -79,7 +95,7 @@ class SoberProTests(unittest.TestCase):
         self.wait(self.s.work)
         self.s.browser.forward.click()
         self.wait(self.s.work)
-        self.s.api.servers.assert_called_with(101, False, "cursor")
+        self.s.api.servers.assert_called_with(101, False, "cursor", fresh=False, stop=self.s.browser.stop)
         target = next(
             b
             for b in self.s.browser.findChildren(QPushButton)

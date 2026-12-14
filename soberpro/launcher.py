@@ -464,7 +464,7 @@ class SessionManager(QObject):
 
     def connecting(self):
         if not (self.request and self.request.place and self.can_observe):
-            self.done("Potwierdzono okno Sobera. Sprawdź wynik w grze.", not self.url)
+            self.done("Potwierdzono okno Sobera. Sprawdź wynik w grze.", not (self.request and self.request.uri))
             return
         self.stage(
             "connecting", "Łączenie z grą… Czekam na potwierdzenie serwera."
