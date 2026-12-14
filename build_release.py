@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent
 NAME = f"SoberPro-{__version__}-Linux.tar"
 FILES = """
 .gitignore README.md RESEARCH.md VERIFICATION.md PUBLISH.md RECOVERY.md CHANGELOG.md SoberPro-2.0.png
+docs/screenshots/editor.png docs/screenshots/overview.png docs/screenshots/quick.png docs/screenshots/servers.png
 build_release.py install.py install.sh migrate.py uninstall.py
 packaging/install-archive.sh.in packaging/soberpro.svg
 tests/disconnect.py tests/f8.c tests/install.bats tests/live_roblox.py

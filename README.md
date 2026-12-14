@@ -1,5 +1,18 @@
 # SoberPro 2.1.3
 
+SoberPro to aplikacja dla graczy korzystających z Sobera na Linuksie.
+Dopasuj celownik do gry, znajdź serwer i wróć do ostatniej sesji.
+
+[Instalacja](#instalacja-i-aktualizacja) · [Quick Overlay](#quick-overlay) · [Gry i serwery](#gry-i-serwery) · [Celownik](#celownik)
+
+![Edytor celownika z biblioteką wzorów, podglądem wzoru Scope i ustawieniami rozmiaru, krycia i koloru](docs/screenshots/editor.png)
+
+| Quick Overlay pod klawiszem F9 | Serwery z dokładnie dwoma graczami |
+| :---: | :---: |
+| [![Panel F9 z opcjami zmiany serwera, dołączenia do znajomego i ponownego połączenia](docs/screenshots/quick.png)](docs/screenshots/quick.png) | [![Przeglądarka serwerów z wybranym filtrem „Dokładnie 2” i wynikami dla Murder Mystery 2](docs/screenshots/servers.png)](docs/screenshots/servers.png) |
+
+*Kliknij miniaturę, aby ją powiększyć. Dane sesji, historii gier i serwerów na zrzutach są przykładowe.*
+
 ## Quick Overlay
 
 Podczas gry naciśnij **F9**. Ponowne F9 lub **Esc** zamyka panel i prosi
@@ -59,12 +72,6 @@ Odinstalowanie zachowuje preferencje zgodnie z RECOVERY.md.
 Niezależny projekt społecznościowy. Roblox i twórcy Sobera nie wydają ani nie wspierają tego programu.
 
 [Odzyskiwanie i problemy](RECOVERY.md) · [Zmiany](CHANGELOG.md) · [Praca na laptopie](PUBLISH.md)
-
-Aplikacja PyQt6 dla użytkowników Sobera na Linuksie. Łączy dotychczasowy ruchomy
-celownik z katalogiem Roblox, przeglądarką serwerów i lokalną historią gier.
-Interfejs pozostał po polsku.
-
-![Przegląd SoberPro w motywie Leśna zieleń](SoberPro-2.0.png)
 
 [Architektura i źródła](RESEARCH.md) · [Testy i ograniczenia](VERIFICATION.md)
 
@@ -133,6 +140,8 @@ Wyniki testów 2.1.3 są w VERIFICATION.md. Testy gry na Fedorze dotyczą 2.1.1.
 [Tworzenie paczki i publikacja](PUBLISH.md)
 
 ## Gry i serwery
+
+![Ekran Przegląd w motywie Leśna zieleń z przykładową historią gier i listą ulubionych](docs/screenshots/overview.png)
 
 - **Przegląd** pokazuje wykrytą instalację, grę, czas sesji, stan nakładki i ostatnią aktywność.
   Alt+1 do Alt+9 wybiera stronę. Ctrl+K przenosi do wyszukiwarki.
