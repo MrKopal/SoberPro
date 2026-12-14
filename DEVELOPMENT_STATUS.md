@@ -1,0 +1,16 @@
+# SoberPro · postęp prac
+
+Cel to przywrócenie sprawdzonych połączeń i wydanie prywatne. Gałąź recovery/stable
+powstała z niezależnego drzewa cf02bbb odtworzonego z archiwum 2.0.0.
+Gałęzie school-work i lokalna backup/interrupted-build zachowują 2c2f84e.
+Pełna kopia lokalna i suma są w ~/.local/state/soberpro-recovery/20261214-2k4mCC.
+Zainstalowany wcześniej 2.1.0, dwa pliki różnią się od źródeł. Testy nowego wydania w toku.
+Poprzednia sesja przerwała kontrolę PID z powodu limitu akceptacji. Wznowiono
+z nowymi uprawnieniami. Lokalny gh potwierdził MrKopal i prywatne MrKopal/SoberPro.
+Na początku dostępna była tylko gałąź school-work. Brak opublikowanej wersji stabilnej.
+
+## Dziennik weryfikacji
+
+- 0–1. Pełna kopia czytelna, pliki instalacji 35/35, pięć archiwów zgodnych z sumami.
+  Archiwum 2.0 zawiera menedżer sesji, bibliotekę i nakładkę bez rozszerzeń 2.1.
+  Następne kroki to uruchomienie i przełączenie serwera.
