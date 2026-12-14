@@ -20,3 +20,17 @@ Na początku dostępna była tylko gałąź school-work. Brak opublikowanej wers
 - 5. MM2 PASS dla dwóch dokładnych serwerów i startu miejsca. Nakładka widoczna po restarcie, ruch i F8 potwierdzone na Xvfb. Brak testu samej roli Sheriff. Wszystkie sesje testowe zamknięte. Następnie pełna regresja.
 - 6. 76/76 testów regresji PASS w KWin. Publiczne API PASS, 12 wyników i ikon, trzy strony po 50 serwerów. Rejoin sprawdzony w symulacji. Następnie paczka i audyt przed wdrożeniem.
 - 7. Tar i tar.gz zweryfikowane, 76 testów i 4 Bats PASS, ShellCheck PASS. Instalacja od zera, lokalna aktualizacja z 2.1.0, IPC i odinstalowanie w izolacji PASS. Audyt historii i paczki bez sekretów. Przed aktualizacją pulpitu, kopia before.tar ponownie zweryfikowana.
+
+## Stan wydania v2.1.1 na recovery/stable
+
+Punktem stabilnym jest to wydanie. Testy i ograniczenia są w VERIFICATION.md.
+Zainstalowano z paczki, uruchomiono z menu i potwierdzono PID, katalog instalacji,
+wpis wersji w logu, działanie IPC i powrót wszystkich 22 ustawień po przełączeniu.
+Zgodne 30 plików manifestu, 23 moduły źródłowe i zawartość bazy. Nie znaleziono
+osobnych plików PNG użytkownika w standardowych katalogach zasobów.
+Pomiar z widocznym panelem bez gry wyniósł 0,340 s do okna, 1,05% jednego CPU
+w 20 s oraz 114252 KiB RSS na końcu. Log bez błędów i ostrzeżeń.
+Nie ma otwartych błędów krytycznych w wykonanych testach. Rola Sheriff,
+fizyczne skróty w grze, Void i labwc pozostają do weryfikacji.
+Bieżące informacje po publikacji znajdziesz na gałęzi develop.
+- 8. Instalacja i pulpit PASS. Następny krok to weryfikacja uprawnień, publikacja main i tagu v2.1.1 w prywatnym repozytorium oraz sprawdzenie plików wydania.
