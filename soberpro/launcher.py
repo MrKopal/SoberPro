@@ -361,7 +361,7 @@ class SessionManager(QObject):
             self.stage("consent", "Oczekiwanie na zgodę na ponowne uruchomienie Sobera.")
             target = f"Miejsce {self.request.place}" if self.request.place else "Link Roblox"
             if self.request.job:
-                target += f"   ·   Serwer {self.request.job}"
+                target += "   ·   Wybrany serwer"
             self.consent_requested.emit(target)
         else:
             self.done("Zamknij Sober przed otwarciem nowego linku.")
@@ -431,7 +431,7 @@ class SessionManager(QObject):
             if time.monotonic() >= self.deadline:
                 self.done("Brak potwierdzenia docelowego serwera w logu Sobera.")
             elif self.child and self.child.poll() is not None:
-                self.done("Sober zakończył pracę przed potwierdzeniem połączenia.")
+                self.done("Sober zamknął się przed potwierdzeniem połączenia. Odśwież listę serwerów.")
             return
         if self.config:
             result = self.child.poll()
@@ -464,7 +464,7 @@ class SessionManager(QObject):
 
     def connecting(self):
         if not (self.request and self.request.place and self.can_observe):
-            self.done("Potwierdzono okno Sobera w X11/XWayland. Sprawdź wynik w grze.", True)
+            self.done("Potwierdzono okno Sobera. Sprawdź wynik w grze.", not self.url)
             return
         self.stage(
             "connecting", "Łączenie z grą… Czekam na potwierdzenie serwera."
@@ -476,7 +476,7 @@ class SessionManager(QObject):
         if self.phase != "connecting" or not visit:
             return
         # A newly started process must own this observation, even on a same-job rejoin.
-        if self.child and wrapper is not None and str(self.child.pid) != str(wrapper):
+        if self.child and (wrapper is None or str(self.child.pid) != str(wrapper)):
             return
         self.timing["Połączenie"] = time.monotonic() - self.stage_start
         if visit.place == self.request.place and (not self.request.job or visit.job == self.request.job):

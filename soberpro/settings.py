@@ -30,6 +30,7 @@ class Settings:
     offset_x: int = 0
     offset_y: int = 0
     shortcut: str = "F8"
+    quick_shortcut: str = "F9"  # Preserve the experimental preference on downgrade.
     enabled: bool = True
     image: str = ""
     color: str = "#45ff65"

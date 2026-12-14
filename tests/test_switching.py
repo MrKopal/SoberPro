@@ -83,6 +83,8 @@ class SwitchingTests(unittest.TestCase):
         self.spawn.assert_called_once()
         self.assertTrue(self.manager.busy)
         self.assertEqual(self.finished, [])
+        self.manager.observed(Visit(101, JOB))
+        self.assertTrue(self.manager.busy)
         self.manager.observed(Visit(101, JOB), 1234)
         self.assertTrue(self.manager.busy)
         self.manager.observed(Visit(101, JOB), self.child.pid)

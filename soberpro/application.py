@@ -8,6 +8,7 @@ from PyQt6.QtCore import QPropertyAnimation, QSize, QTimer
 from PyQt6.QtGui import QShortcut
 from PyQt6.QtWidgets import (
     QButtonGroup,
+    QCheckBox,
     QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
@@ -232,10 +233,20 @@ class SoberPro(QWidget):
         box.setStandardButtons(QMessageBox.StandardButton.Cancel)
         accept = box.addButton("Zamknij i dołącz", QMessageBox.ButtonRole.AcceptRole)
         box.setDefaultButton(QMessageBox.StandardButton.Cancel)
+        remember = None
+        if self.launcher.internal and self.launcher.request.job:
+            remember = QCheckBox("Zezwalaj na kolejne restarty przy wyborze serwera w SoberPro")
+            box.setCheckBox(remember)
+        generation = self.launcher.generation
         respond = self.launcher.guarded(self.launcher.authorise)
 
         def answer():
-            respond(box.clickedButton() is accept)
+            accepted = box.clickedButton() is accept
+            if accepted and remember and remember.isChecked() and self.launcher.phase == "consent" and generation == self.launcher.generation:
+                self.window.settings.auto_switch = self.launcher.automatic = True
+                self.preferences.auto.setChecked(True)
+                self.window.changed.emit()
+            respond(accepted)
             box.deleteLater()
 
         box.finished.connect(answer)

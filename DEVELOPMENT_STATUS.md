@@ -15,3 +15,4 @@ Na początku dostępna była tylko gałąź school-work. Brak opublikowanej wers
   Archiwum 2.0 zawiera menedżer sesji, bibliotekę i nakładkę bez rozszerzeń 2.1.
   Następne kroki to uruchomienie i przełączenie serwera.
 - 2. Test odtworzył fałszywy sukces po pojawieniu się okna. Naprawiono rozpoznawanie miejsca bez ID serwera, zachowano oryginalne argv. Testy zimnego startu i blokady duplikatów przeszły. Test gry w toku.
+- 3. Sprawdzono anulowanie, duplikaty, utratę procesu, pidfd i ponowne dołączenie w testach. Wymagany jest PID nowego klienta. Zapamiętanie zgody jest opcjonalne. Trwa naprawa limitów API.

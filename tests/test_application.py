@@ -101,6 +101,7 @@ class SoberProTests(unittest.TestCase):
             self.launcher.verify()
             self.assertEqual(popen.call_args.args[0][-3:], ["@@u", join_url(101, OTHER), "@@"])
         self.assertEqual(self.s.store.history(), [])
+        self.s.monitor.instance = ["sober", "1", str(popen.return_value.pid)]
         self.s.observed((True, 1, Visit(101, JOB)), "")
         self.assertIn("innym serwerem", self.s.banner.text())
         self.assertEqual(self.s.store.history()[0]["job"], JOB)
@@ -116,6 +117,7 @@ class SoberProTests(unittest.TestCase):
             self.assertEqual(hop.call_args.args[0][-2], join_url(101, OTHER))
             self.launcher.x11.games.return_value = [Mock(xid=9)]
             self.launcher.verify()
+            self.s.monitor.instance = ["sober", "2", str(hop.return_value.pid)]
             self.s.observed((True, 1, Visit(101, OTHER)), "")
         self.assertIn("Potwierdzono serwer", self.s.banner.text())
         self.s.observed((True, 0, None), "")
@@ -207,10 +209,23 @@ class SoberProTests(unittest.TestCase):
             self.s.play(GAME, JOB)
             self.assertTrue(self.s.transfer.isVisible())
             prompt = self.w.findChild(QMessageBox)
-            self.assertIn(JOB, prompt.informativeText())
+            self.assertNotIn(JOB, prompt.informativeText())
+            self.assertEqual(self.launcher.request.job, JOB)
+            self.assertIn("Miejsce 101", prompt.informativeText())
+            self.assertFalse(prompt.checkBox().isChecked())
+            prompt.checkBox().setChecked(True)
             prompt.button(QMessageBox.StandardButton.Cancel).click()
         self.assertFalse(self.launcher.busy)
         self.launcher.x11.request_close.assert_not_called()
+        self.assertFalse(self.cfg.auto_switch)
+        with patch.dict(os.environ, DISPLAY=":test"), patch("shutil.which", return_value="flatpak"), patch.object(self.launcher, "switch") as switch:
+            self.s.play(GAME, JOB)
+            prompt = next(box for box in self.w.findChildren(QMessageBox) if box.isVisible())
+            prompt.checkBox().setChecked(True)
+            next(b for b in prompt.buttons() if prompt.buttonRole(b) == QMessageBox.ButtonRole.AcceptRole).click()
+            self.assertTrue(self.cfg.auto_switch and self.launcher.automatic)
+            switch.assert_called_once()
+            self.launcher.cancel()
 
     def test_missing_discord(self):
         self.cfg.discord = True
