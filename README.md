@@ -1,5 +1,40 @@
 # SoberPro 2.1.1
 
+## Grafika i wydajność · wersja testowa feature/gpu-manager
+
+W Ustawieniach wybierz tryb dla następnego uruchomienia Sobera. Dotyczy też
+szybkiego startu, skrótów SoberPro, ponownego wejścia i zmiany serwera.
+Panel używa grafiki systemowej. Bezpośredni start z ikony samego Sobera omija panel.
+
+- **Automatyczny** preferuje rozpoznaną kartę dedykowaną, także na baterii.
+  To ustawienie początkowe również po migracji bez zapisanej preferencji.
+- **Domyślny systemu** pozostawia polecenie startowe bez zmian.
+- **Oszczędzanie energii** preferuje układ zintegrowany.
+- **Wybór ręczny** zapisuje adres PCI z identyfikatorem producenta i urządzenia.
+  Po wymianie sprzętu sprawdź wybór i kliknij Odśwież.
+
+Przy jednej karcie, niepewnym celu lub błędzie próby sterownika obowiązuje wybór
+systemu. Przy kilku pasujących kartach tryb automatyczny sprawdza pierwszą
+obsługiwaną według adresu PCI. Dla kilku kart ze sterownikiem nvidia nie można
+jednoznacznie wskazać jednej przez użyte zmienne. Wybór takiej karty jest pomijany.
+Przy braku nazw PCI część klasyfikacji AMD i Intel może pozostać nieznana.
+
+Wykrywanie korzysta z sysfs. Opcjonalna lokalna baza pci.ids (hwdata lub
+pci.ids) poprawia nazwy i klasyfikację. Do ręcznego porównania służą
+lspci -nnk (pciutils), switcherooctl list (switcheroo-control), vulkaninfo
+--summary (vulkan-tools), glxinfo -B (mesa-utils) i nvidia-smi. Narzędzia
+sterownika mogą obudzić GPU. Nie są wymagane. Nie ma nowych zależności Python,
+usługi systemd, automatycznej instalacji sterowników ani stałych zmian Flatpak.
+
+Przed startem z wymuszeniem SoberPro sprawdza zmienne i pliki sterownika
+w krótkiej sesji powłoki w piaskownicy Sobera. Po starcie kliknij Odśwież,
+aby odczytać środowisko procesu i dostępne liczniki renderowania DRM.
+Wynik próby nie potwierdza użycia karty przez grę. Patrz VERIFICATION.md.
+
+Archiwa tej gałęzi mają dopisek gpu-preview. Wersja bazowa aplikacji to 2.1.1.
+Instalacja i aktualizacja przez sh install.sh używają tego samego manifestu.
+Odinstalowanie zachowuje preferencje zgodnie z RECOVERY.md.
+
 Niezależny projekt społecznościowy. Roblox i twórcy Sobera nie wydają ani nie wspierają tego programu.
 
 [Odzyskiwanie i problemy](RECOVERY.md) · [Zmiany](CHANGELOG.md) · [Praca na laptopie](PUBLISH.md)

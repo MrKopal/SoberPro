@@ -66,10 +66,12 @@ def classify(vendor, pci, model):
         if re.search(r"\b(DG1|DG2|BMG|Battlemage|Arc [AB]\d+)", model, re.I):
             return "dedicated"
     if vendor == "1002":
-        if re.search(r"Navi\s*\d|Polaris|Radeon (RX|Pro W)|Vega (10|20)\s*\[Radeon (RX|Pro)", model, re.I):
-            return "dedicated"
-        if re.search(r"Renoir|Cezanne|Rembrandt|Phoenix|Raphael|Raven|Lucienne|Picasso|Mendocino|Strix|Granite Ridge|VanGogh|Barcelo|Hawk Point", model, re.I):
+        apus = (r"Renoir|Cezanne|Rembrandt|Phoenix|Raphael|Raven|Lucienne|Picasso|"
+                r"Mendocino|Strix|Granite Ridge|VanGogh|Barcelo|Hawk Point")
+        if re.search(apus, model, re.I):
             return "integrated"
+        if re.search(r"Navi\s*\d|Polaris|Radeon (RX [0-9]|Pro W)|Vega (10|20)\s*\[Radeon (RX|Pro)", model, re.I):
+            return "dedicated"
     return "unknown"
 
 
@@ -177,6 +179,11 @@ if [ "$1" = mesa ]; then
     fi
 else
     test -r /dev/nvidiactl && test -w /dev/nvidiactl || exit 1
+    found=0
+    for device in /dev/nvidia[0-9]*; do
+        if [ -c "$device" ] && [ -r "$device" ] && [ -w "$device" ]; then found=1; fi
+    done
+    test "$found" = 1
     test "$__NV_PRIME_RENDER_OFFLOAD" = 1
     grep -Fq "org.freedesktop.Platform.GL.nvidia-$2=" /.flatpak-info
     if [ "$3" = gl ]; then

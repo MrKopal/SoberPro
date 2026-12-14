@@ -54,3 +54,54 @@ Testy ręczne gry są widoczne na koncie. Zacznij przy wyłączonej grze, wybier
 serwer, sprawdź komunikat potwierdzenia, wybierz inny i potwierdź restart.
 Porównaj wpisy bieżącego logu lokalnie. Sprawdź aktywne okno, celownik i F8.
 Nie udostępniaj logów ani identyfikatorów sesji.
+
+## Gałąź feature/gpu-manager · oddzielne wyniki
+
+Void Linux glibc 2.41, Python 3.14.8, Qt 6.12.1, PyQt6 i python-xlib w tymczasowym
+venv. PASS 90/90 unittest bez pominięć (76 istniejących i 14 nowych), 4/4 Bats,
+ShellCheck. Qt offscreen poza próbą xcb instalatora. Instalacja, aktualizacja
+i deinstalacja w tymczasowym HOME. Stabilne wyniki gry powyżej dotyczą 2.1.1.
+
+PCI i lspci potwierdziły tylko Intel Comet Lake UHD 8086:9bca, 0000:00:02.0,
+i915, renderD128. Wymuszono wyłącznie próbę dla fizycznej karty w powłoce
+Flatpak Sober 1.8.0. Odczyt zmiennej DRI_PRIME, dostęp do węzła i kontrole
+plików OpenGL oraz Vulkan PASS. Normalny start na jednej karcie pomija próbę.
+Nie tworzono kontekstu graficznego ani nie uruchamiano gry. Hybrydy NVIDIA,
+AMD i Intel, wiele kart i odczyt liczników procesu sprawdzono w symulacji.
+
+### Kryteria i źródła
+
+[Mesa](https://docs.mesa3d.org/envvars.html) używa adresu pci-DDDD_BB_SS_F.
+Dla Vulkan dodajemy ! i wymagamy warstwy wyboru urządzenia. Dla OpenGL bez !.
+[NVIDIA PRIME](https://download.nvidia.com/XFree86/Linux-x86_64/570.169/README/primerenderoffload.html)
+wymaga tutaj jednej karty z modułem nvidia. Do __NV_PRIME_RENDER_OFFLOAD=1
+dodajemy __GLX_VENDOR_LIBRARY_NAME=nvidia przy use_opengl lub
+__VK_LAYER_NV_optimus=NVIDIA_only dla preferencji Vulkan. Zachowujemy X11 również
+na Wayland przez XWayland. Natywny Wayland pozostaje poza zakresem.
+[Flatpak](https://docs.flatpak.org/en/latest/flatpak-command-reference.html)
+otrzymuje --env tylko przy danym wywołaniu. Próba wymaga zgodnego
+[rozszerzenia NVIDIA](https://docs.flatpak.org/en/latest/extension.html)
+i typowych ścieżek runtime x86_64. Inny układ plików może spowodować zachowawczy
+powrót do wyboru systemu. Test dostępności nie gwarantuje działania sterownika.
+[switcherooctl](https://man.archlinux.org/man/switcherooctl.1.en) jest pomocniczy.
+Nie uruchamiamy drugiego menedżera startu ani nie polegamy na numerach kart.
+
+Odczyt /proc dotyczy child-pid instancji zgodnej z PID ostatniego uruchomienia.
+[Dodatni czas silnika DRM](https://docs.kernel.org/gpu/drm-usage-stats.html)
+oznacza zarejestrowaną pracę, nie dowodzi wyłączności GPU ani aktualnego FPS.
+Brak dostępu, osobny proces renderera, brak liczników lub PID oznacza brak
+potwierdzenia. Samo otwarcie urządzenia, nazwa GPU w wykazie Vulkan, obecność
+procesu w nvidia-smi lub wpis inicjalizacji w logu nie wystarczają.
+
+### Próba przed scaleniem
+
+1. Na Fedorze i laptopie Intel + GTX 1650 sprawdź lspci -nnk, flatpak --gl-drivers
+   i flatpak list --runtime. Zamknij panel i grę, uruchom python3 -B -m soberpro show
+   ze źródeł z zależnościami. Porównaj wykaz i tryb domyślny systemu.
+2. Ustaw Automatyczny. Uruchom konkretny serwer, zmień na drugi i wróć przez
+   historię. Potwierdź dokładne ID i nowy PID, brak dwóch klientów, celownik,
+   F8 i ruch Sheriff. Po każdym starcie odśwież diagnostykę. Sprawdź bieżący
+   renderer w logu gry, jeśli dostępny. Na laptopie porównaj PID z nvidia-smi.
+3. Powtórz dla oszczędzania, wyboru ręcznego i obu backendów Sobera.
+   Zmiana trybu podczas gry nie powinna zmienić PID. Zamknij i otwórz panel,
+   sprawdź zapis, przywróć ustawienia. Zapisz wyniki osobno dla X11 i XWayland.

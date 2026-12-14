@@ -45,3 +45,8 @@ Bieżące informacje po publikacji znajdziesz na gałęzi develop.
    ShellCheck PASS. Próby w piaskownicy Sober 1.8.0 dla Intel GL i Vulkan PASS.
    Bez gry, brak dowodu renderowania i fizycznych hybryd. Następnie dokumentacja,
    audyt historii i paczki, publikacja tylko gałęzi funkcji.
+3. Doprecyzowano klasyfikację AMD RX Vega i kontrolę węzła NVIDIA. PASS 90/90,
+   4/4 Bats, ShellCheck i sumy paczki gpu-preview. Skan wzorców sekretów w plikach
+   i historii bez trafień. Nie publikować wydania. Po wypchnięciu feature/gpu-manager
+   wykonać próby z VERIFICATION.md na Fedorze i laptopie Intel + GTX 1650.
+   Brak potwierdzenia renderera gry, Sheriff, F8 w grze, labwc i DMS.

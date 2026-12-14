@@ -1,5 +1,11 @@
 # Zmiany w SoberPro
 
+## W przygotowaniu · GPU Manager
+
+- Cztery tryby wyboru grafiki, zapis w konfiguracji v2 i diagnostyka na żądanie.
+- Wspólny start przez SessionManager z próbą sterownika Flatpak i ponowną kontrolą instancji.
+- Paczka gpu-preview z modułem i testami. Brak zmian w stabilnym wydaniu v2.1.1.
+
 ## 2.1.1 · odzyskanie stabilnej wersji
 
 - Zachowano oryginalny start Flatpak i przełączanie przez kontrolowany restart.

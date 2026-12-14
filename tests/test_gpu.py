@@ -78,3 +78,7 @@ class Inventory(unittest.TestCase):
             self.assertEqual(evidence(proc, ("DRI_PRIME=x",)), (True, []))
             fd.write_text("drm-pdev: 0000:01:00.0\ndrm-engine-render: 51 ns")
             self.assertEqual(evidence(proc, ("DRI_PRIME=y",)), (False, [NV.pci]))
+
+    def test_rx_vega_apu_is_not_a_discrete_card(self):
+        self.assertEqual(classify("1002", AMD.pci, "Raven [Radeon RX Vega 10]"), "integrated")
+        self.assertEqual(classify("1002", AMD.pci, "Radeon RX Vega"), "unknown")
