@@ -17,6 +17,7 @@ from Xlib import error as xerror
 from .analytics import duration
 from .browser import Browser
 from .discovery import thumbnail
+from .friends import Contacts
 from .overlay import qt_game_rect
 from .shortcuts import QuickShortcut
 from .ui import button, label, row
@@ -177,9 +178,8 @@ class Panel(QWidget):
         hop.addStretch()
         self.browser = Browser(suite, True)
         self.wrap(self.browser)
-        self.page()
-        self.actions[1].setEnabled(False)
-        self.actions[1].setToolTip("Integracja ze znajomymi jest w przygotowaniu.")
+        self.contacts = Contacts(suite)
+        self.wrap(self.contacts)
         cross = self.page()
         self.toggle = button("", suite.window.toggle)
         self.toggle.setCheckable(True)
@@ -266,6 +266,8 @@ class Panel(QWidget):
     def go(self, index):
         if index != 2:
             self.browser.scan.cancel()
+        if index != 3:
+            self.contacts.cancel()
         self.title.setText(("SoberPro", "Zmień serwer", "Serwery", "Znajomi", "Celownik")[index])
         self.logo.setVisible(index == 0)
         self.back.setVisible(index != 0)
@@ -274,6 +276,8 @@ class Panel(QWidget):
         self.fade.stop()
         self.fade.start()
         self.crosshair()
+        if index == 3:
+            self.contacts.load()
         self.position()
 
     def browse(self, strategy=None):
@@ -382,6 +386,8 @@ class Panel(QWidget):
                 if not self.browser.hopping:
                     self.browser.apply(self.browser.options_for())
                 self.browser.start(False)
+        elif self.stack.currentIndex() == 3:
+            self.contacts.load()
         self.crosshair()
         self.position(game)
         self.update_game()
@@ -425,6 +431,7 @@ class Panel(QWidget):
         self.fade.stop()
         self.effect.setOpacity(1)
         self.browser.scan.cancel()
+        self.contacts.cancel()
         if restore and self.game_id:
             self.s.launcher.x11.activate_game(self.game_id)
         self.game_id = 0

@@ -207,6 +207,7 @@ def main():
         "browser",
         "servers",
         "quick",
+        "friends",
         "shortcuts",
         "library_pages",
         "presence",

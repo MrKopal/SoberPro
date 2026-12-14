@@ -75,6 +75,16 @@ class QuickTests(unittest.TestCase):
         cfg = Settings.from_dict({"shortcut": "F9"})
         self.assertEqual((cfg.shortcut, cfg.quick_shortcut), ("F9", ""))
 
+    def test_contact_button_targets_confirmed_job_only(self):
+        from soberpro.friends import Friend
+
+        profile = Friend(25, "example", "Player", status=2, game="Test", place=74, job=OTHER)
+        self.p.contacts.service.check = Mock(return_value=(Game(74, None, "Test"), OTHER))
+        self.p.contacts.join(profile)
+        self.p.contacts.join(profile)
+        self.wait()
+        self.launcher.start.assert_called_once_with(join_url(74, OTHER), internal=True)
+
     def test_preset_switch_escape_and_hidden_main(self):
         self.assertFalse(self.w.isVisible())
         self.p.actions[4].click()

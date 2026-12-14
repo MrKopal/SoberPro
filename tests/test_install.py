@@ -54,7 +54,7 @@ class InstallationTests(unittest.TestCase):
             doc = json.loads(manifest.read_bytes())
             obsolete = data / "soberpro/app/soberpro/obsolete.py"
             obsolete.write_bytes(b"old")
-            modified = obsolete.with_name("friends.py")
+            modified = obsolete.with_name("edited.py")
             modified.write_bytes(b"edited")
             for path in (legacy, custom, other, obsolete, modified):
                 doc["files"][str(path)] = hashlib.sha256(b"old").hexdigest()

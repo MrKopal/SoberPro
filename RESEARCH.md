@@ -199,3 +199,15 @@ page per request, caps a scan at 30 pages, reports partial results and uses the
 same API cache as the overlay. Strict population filters recheck a single page
 before the join. A server moving off that page may be conservatively rejected.
 The user can refresh. The service cannot guarantee occupancy at connection time.
+
+## Contacts experiment
+
+[Roblox Connections](https://create.roblox.com/docs/cloud/reference/features/friends)
+lists cookie authentication for paginated friends. Both anonymous list endpoints
+returned 403 for the public Roblox profile. The public user, avatar and
+[presence](https://create.roblox.com/docs/cloud/reference/domains/presence)
+lookups did return data in the test. A known status need not disclose a job.
+This branch offers a local directory, without importing any credentials or
+claiming a friendship. A disclosed public non-full job and an unchanged presence
+are required. The bounded check can reject a valid target outside the page.
+No live friend join was attempted. Respect 403 and do not infer hidden data.
