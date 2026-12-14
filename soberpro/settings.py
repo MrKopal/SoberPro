@@ -30,7 +30,7 @@ class Settings:
     offset_x: int = 0
     offset_y: int = 0
     shortcut: str = "F8"
-    quick_shortcut: str = "F9"  # Preserve the experimental preference on downgrade.
+    quick_shortcut: str = "F9"
     enabled: bool = True
     image: str = ""
     color: str = "#45ff65"
@@ -62,6 +62,8 @@ class Settings:
             if type(value) is type(getattr(result, item.name)):
                 setattr(result, item.name, value)
         result.version = 2
+        if result.quick_shortcut.casefold() == result.shortcut.casefold():
+            result.quick_shortcut = ""
         if data.get("mode") == "Disabled":
             result.enabled = False
         if result.preset not in PRESETS and result.preset != "PNG":

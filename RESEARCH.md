@@ -179,3 +179,23 @@ is enabled in production.
    poll hides the overlay when the old window disappears and maps it over the new
    active window. X11 SHAPE, a matching window and Linux pidfd support are required
    for automated restart. Ambiguous or native Wayland-only clients require manual closure.
+
+## Development branch only
+
+The F9 panel uses a separate X11 passive grab while Sober or the panel is active.
+X11 and XWayland must expose the game window. During recovery the KDE service
+advertised CreateSession, BindShortcuts, ListShortcuts and ConfigureShortcuts on
+[GlobalShortcuts](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html).
+Registration is session-based and the preferred key may be reassigned. Running
+the portal in addition to a passive grab could toggle the panel twice.
+No portal registration or compositor rules were installed. Clear the panel binding
+and use the executable with the quick argument as a KDE custom shortcut or a
+[labwc Execute binding](https://labwc.github.io/labwc-config.5.html) if grabs fail.
+The small focusable panel hides on dismissal and requests focus via EWMH.
+
+Roblox server discovery uses sortOrder, excludeFullGames and opaque cursors.
+The development browser filters observed player counts locally. It reads one
+page per request, caps a scan at 30 pages, reports partial results and uses the
+same API cache as the overlay. Strict population filters recheck a single page
+before the join. A server moving off that page may be conservatively rejected.
+The user can refresh. The service cannot guarantee occupancy at connection time.

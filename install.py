@@ -206,6 +206,8 @@ def main():
         "discovery",
         "browser",
         "servers",
+        "quick",
+        "shortcuts",
         "library_pages",
         "presence",
         "roblox",
@@ -279,8 +281,10 @@ def main():
         f"Exec={desktop_quote(bin_path)} show %u\n"
         f"Icon={icon_name}\nStartupWMClass=soberpro\nTerminal=false\nCategories=Game;\n"
         "MimeType=x-scheme-handler/roblox;x-scheme-handler/roblox-player;\n"
-        "Actions=launch;\n\n[Desktop Action launch]\nName=Uruchom Roblox\n"
-        f"Exec={desktop_quote(bin_path)} launch\n"
+        "Actions=launch;quick;\n\n[Desktop Action launch]\nName=Uruchom Roblox\n"
+        f"Exec={desktop_quote(bin_path)} launch\n\n"
+        "[Desktop Action quick]\nName=SoberPro Quick Overlay\n"
+        f"Exec={desktop_quote(bin_path)} quick\n"
     ).encode()
     # Keep existing URI associations and panel pins, without a second menu entry.
     legacy_desktop = desktop.with_name("sobercrosshair.desktop")
@@ -306,10 +310,8 @@ def main():
     for name, digest in previous.items():
         path = Path(name)
         old_code = upgrading and path.is_relative_to(old / "app") and ".." not in path.parts
-        experimental = path.parent == destination / "soberpro" and path.name in {
-            "quick.py", "friends.py", "browser.py", "servers.py", "shortcuts.py"
-        }
-        if path in files or not (old_code or experimental or desktop_asset(data, path)) or not path.is_file():
+        retired_module = path.parent == destination / "soberpro" and path.suffix == ".py"
+        if path in files or not (old_code or retired_module or desktop_asset(data, path)) or not path.is_file():
             continue
         if (
             path.is_symlink()

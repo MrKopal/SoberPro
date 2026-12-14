@@ -125,6 +125,17 @@ class Preferences(Page):
             box, "resolve_titles", "Pobieraj brakujące nazwy i ikony gier automatycznie z Roblox"
         )
         box.addWidget(note("Wysyła ID miejsca i doświadczenia do Roblox w trakcie gry."))
+        hotkey = card(self.content)
+        hotkey.addWidget(label("Quick Overlay","title"))
+        self.quick_key = QLineEdit(self.settings.quick_shortcut)
+        self.quick_key.setAccessibleName("Skrót Quick Overlay")
+        self.quick_key.setMaxLength(40)
+        self.quick_key.setPlaceholderText("Np. F9 lub Ctrl+F9")
+        self.quick_apply = button("Zastosuj",None)
+        self.quick_status = note("")
+        row(hotkey,self.quick_key,self.quick_apply,button("Podgląd",lambda: suite.quick.preview() if suite.quick else None))
+        hotkey.addWidget(self.quick_status)
+        hotkey.addWidget(note("Esc zamyka panel. Jeśli kompozytor przechwytuje klawisz, przypisz polecenie ~/.local/bin/soberpro quick i wyczyść to pole."))
         switching = card(self.content)
         switching.addWidget(label("Zmiana serwera", "title"))
         self.auto = self.option(

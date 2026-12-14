@@ -182,6 +182,20 @@ class X11(QObject):
             self.failed(exc)
         return None
 
+    def activate_game(self, xid):
+        # EWMH request only. Never force input focus or move the pointer.
+        try:
+            window = self.window(xid)
+            if not self.is_game(window) or window.get_attributes().map_state!=X.IsViewable:
+                return
+            self.root.send_event(xevent.ClientMessage(window=xid,
+                client_type=self.atom("_NET_ACTIVE_WINDOW"),
+                data=(32,[1,X.CurrentTime,0,0,0])),
+                event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask)
+            self.display.flush()
+        except (error.XError, error.ConnectionClosedError, OSError):
+            return
+
     def monitors(self):
         try:
             if self.display.has_extension("RANDR"):

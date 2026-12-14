@@ -63,6 +63,7 @@ class SoberPro(QWidget):
         self.local = Workers(self)
         self.api = Client()
         self.discovery = Discovery(self.api)
+        self.quick = None
         self.requested_game = None
         self.rpc = Presence(self)
         self.control = Control()
@@ -213,6 +214,8 @@ class SoberPro(QWidget):
             self.browser.render()
 
     def notify(self, message):
+        if self.quick and self.quick.visible():
+            self.quick.panel.status(message)
         self.banner.setText(message)
         self.banner.show()
         self.expire.start(14000)
@@ -228,9 +231,10 @@ class SoberPro(QWidget):
             self.banner.hide()
 
     def confirm(self, target):
-        if not self.window.isVisible() or self.window.isMinimized():
+        parent = self.quick.panel if self.quick and self.quick.visible() else self.window
+        if parent is self.window and (not self.window.isVisible() or self.window.isMinimized()):
             self.window.showNormal()
-        box = QMessageBox(self.window)
+        box = QMessageBox(parent)
         box.setWindowTitle("Zmiana serwera")
         box.setText("Zamknąć bieżącą grę i ponownie uruchomić Sober?")
         box.setInformativeText(
@@ -375,18 +379,18 @@ class SoberPro(QWidget):
             if self.store.available:
                 self.current = self.store.game(self.visit.place)
 
-    def resolve_current(self):
+    def resolve_current(self, manual=False):
         """Automatic lookups require explicit consent, including for external launches."""
         visit = self.visit
         if (
             not visit
-            or not self.window.settings.resolve_titles
-            or not self.current.title.startswith("Place ")
+            or not (manual or self.window.settings.resolve_titles)
+            or (not self.current.title.startswith("Place ") and self.current.image)
         ):
             return
 
         def resolved(games, error):
-            if self.visit != visit or not self.window.settings.resolve_titles:
+            if self.visit != visit or not (manual or self.window.settings.resolve_titles):
                 return
             if not games:
                 self.notify(error or "Brak tytułu dla tego miejsca.")
@@ -399,7 +403,7 @@ class SoberPro(QWidget):
                     urls
                     and game.universe in urls
                     and self.visit == visit
-                    and self.window.settings.resolve_titles
+                    and (manual or self.window.settings.resolve_titles)
                 ):
                     self.metadata(replace(game, image=urls[game.universe]))
 
@@ -440,6 +444,8 @@ class SoberPro(QWidget):
         self.pulse.stop()
         self.check.stop()
         self.browser.scan.cancel()
+        if self.quick:
+            self.quick.close()
         self.api.cancelled.set()
         self.work.close()
         self.local.close()

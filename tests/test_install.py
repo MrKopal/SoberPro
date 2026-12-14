@@ -52,7 +52,7 @@ class InstallationTests(unittest.TestCase):
             other.write_bytes(b"old")
             manifest = data / "soberpro/installation.json"
             doc = json.loads(manifest.read_bytes())
-            obsolete = data / "soberpro/app/soberpro/quick.py"
+            obsolete = data / "soberpro/app/soberpro/obsolete.py"
             obsolete.write_bytes(b"old")
             modified = obsolete.with_name("friends.py")
             modified.write_bytes(b"edited")

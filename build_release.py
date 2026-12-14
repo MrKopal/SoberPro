@@ -18,10 +18,10 @@ packaging/install-archive.sh.in packaging/soberpro.svg
 tests/disconnect.py tests/f8.c tests/install.bats tests/live_roblox.py
 tests/nested_smoke.py tests/run_nested.py tests/test_application.py
 tests/test_core.py tests/test_install.py tests/test_migration.py
-tests/test_servers.py tests/test_services.py tests/test_switching.py tests/test_theme.py
+tests/test_quick.py tests/test_servers.py tests/test_services.py tests/test_switching.py tests/test_theme.py
 """.split()
 MODULES = """
-__init__ __main__ analytics application browser servers control_pages database discovery
+__init__ __main__ analytics application browser servers quick shortcuts control_pages database discovery
 launcher library library_pages overlay presence roblox settings sober
 switching theme tracking ui visuals widgets workers x11
 """.split()
