@@ -57,7 +57,7 @@ class GPU:
         return "brak potwierdzenia"
 
 
-def classify(vendor, pci, model, device):
+def classify(vendor, pci, model):
     if vendor == "10de":
         return "dedicated"
     if vendor == "8086":
@@ -91,7 +91,7 @@ def detect(root=Path("/sys"), names=None):
         driver = (path / "driver").resolve().name if (path / "driver").is_symlink() else ""
         node = next((p.name for p in (path / "drm").glob("renderD*")
                      if p.name[7:].isdigit()), "")
-        cards.append(GPU(pci, ids, model, driver, classify(ids[:4], pci, model, path), node))
+        cards.append(GPU(pci, ids, model, driver, classify(ids[:4], pci, model), node))
     return cards
 
 
@@ -143,3 +143,90 @@ def select(cards, mode, key, opengl, version=""):
             return Plan(status, ("DRI_PRIME=pci-" + address + ("" if opengl else "!"),),
                         ("mesa", card.node, "gl" if opengl else icd))
     return Plan("Brak jednoznacznego obsługiwanego celu · wybór systemu")
+
+
+def preference(settings, cards):
+    from .sober import Control, parse_config
+
+    if settings.gpu_mode == "system":
+        return Plan("Wybór systemu")
+    try:
+        gl = parse_config(Control().file.read_bytes()).get("use_opengl", False)
+    except FileNotFoundError:
+        gl = False
+    except (OSError, ValueError):
+        gl = None
+    if type(gl) is not bool:
+        return Plan("Nieznany backend Sobera · wybór systemu")
+    return select(cards, settings.gpu_mode, settings.gpu_id, gl,
+                  read(Path("/sys/module/nvidia/version")))
+
+
+# Only positional arguments derived from sysfs and fixed tokens. Never pass a URI.
+PROBE = r"""
+set -eu
+base=/usr/lib/x86_64-linux-gnu/GL
+if [ "$1" = mesa ]; then
+    test -r "/dev/dri/$2" && test -w "/dev/dri/$2" || exit 1
+    test "$DRI_PRIME" = "${4#*=}"
+    if [ "$3" = gl ]; then
+        test -e "$base/default/lib/libGLX_mesa.so.0"
+    else
+        test -r "$base/vulkan/implicit_layer.d/VkLayer_MESA_device_select.json"
+        test -r "$base/vulkan/icd.d/${3}_icd.x86_64.json"
+    fi
+else
+    test -r /dev/nvidiactl && test -w /dev/nvidiactl || exit 1
+    test "$__NV_PRIME_RENDER_OFFLOAD" = 1
+    grep -Fq "org.freedesktop.Platform.GL.nvidia-$2=" /.flatpak-info
+    if [ "$3" = gl ]; then
+        test "$__GLX_VENDOR_LIBRARY_NAME" = nvidia
+        test -e "$base/nvidia-$2/lib/libGLX_nvidia.so.0"
+    else
+        test "$__VK_LAYER_NV_optimus" = NVIDIA_only
+        test -r "$base/vulkan/icd.d/nvidia_icd.json"
+        test -r "$base/vulkan/implicit_layer.d/nvidia_layers.json"
+    fi
+fi
+echo GPU_OK
+"""
+
+
+def probe_arguments(plan, base):
+    return plan.arguments([*base[:-1], "--command=sh", base[-1], "-c", PROBE, "gpu",
+                           *plan.checks, *plan.env])
+
+
+def evidence(proc, env):
+    """Report only matching process environment and measured DRM render work."""
+    delivered = False
+    engines = set()
+    try:
+        entries = (proc / "environ").read_bytes().split(b"\0")
+        delivered = bool(env) and all(item.encode() in entries for item in env)
+    except OSError:
+        pass
+    for fd in (proc / "fdinfo").glob("[0-9]*"):
+        fields = dict(line.split(":", 1) for line in read(fd).splitlines() if ":" in line)
+        pci = fields.get("drm-pdev", "").strip()
+        if re.fullmatch(PCI, pci) and any(
+            re.fullmatch(r"drm-engine-(?:render|gfx|graphics|3D)\d*", key)
+            and re.fullmatch(r"\s*[1-9]\d* ns", value)
+            for key, value in fields.items()
+        ):
+            engines.add(pci)
+    return delivered, sorted(engines)
+
+
+def diagnostics(pid, env):
+    # Manual refresh only. Inspect the sandbox child of the tracked wrapper.
+    from .sober import query
+    from .launcher import APP_ID, PS
+    rows = [line.split("\t") for line in query(*PS).splitlines()]
+    matching = [r[3] for r in rows if len(r) == 4 and r[0] == APP_ID and r[2] == str(pid)
+                and r[3].isdecimal()]
+    if len(matching) != 1:
+        return "Proces Sobera niepotwierdzony"
+    delivered, engines = evidence(Path("/proc") / matching[0], env)
+    return ("Zmienne w procesie: " + ("potwierdzone" if delivered else "niepotwierdzone")
+            + " · Aktywność renderowania DRM: " + (", ".join(engines) or "niepotwierdzona"))

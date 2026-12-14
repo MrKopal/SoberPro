@@ -44,6 +44,23 @@ class SoberProTests(unittest.TestCase):
             self.wait(self.s.local)
         self.addCleanup(self.s.close_services)
 
+    def test_graphics_preferences(self):
+        from soberpro.gpu import GPU
+        card = GPU("0000:01:00.0", "10de:1f91", "GTX", "nvidia", "dedicated", "")
+        ui = self.s.preferences
+        with patch("soberpro.gpu.detect", return_value=[card]):
+            ui.scan_gpu()
+        ui.gpu_mode.setCurrentIndex(ui.gpu_mode.findData("manual"))
+        ui.gpu_device.setCurrentIndex(1)
+        ui.choose_gpu()
+        self.assertEqual((self.cfg.gpu_mode, self.cfg.gpu_id), ("manual", card.key))
+        with patch("soberpro.gpu.detect", return_value=[]):
+            ui.scan_gpu()
+        self.assertIn("Brak zapisanej", ui.next_gpu.text())
+        self.assertEqual(self.cfg.gpu_id, card.key)
+        ui.reset_gpu()
+        self.assertEqual((self.cfg.gpu_mode, self.cfg.gpu_id), ("auto", ""))
+
     def wait(self, queue):
         for _ in range(100):
             QTest.qWait(15)

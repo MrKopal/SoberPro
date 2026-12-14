@@ -10,19 +10,19 @@ import tarfile
 from soberpro import __version__
 
 ROOT = Path(__file__).resolve().parent
-NAME = f"SoberPro-{__version__}-Linux.tar"
+NAME = f"SoberPro-{__version__}-gpu-preview-Linux.tar"
 FILES = """
 .gitignore README.md RESEARCH.md VERIFICATION.md PUBLISH.md RECOVERY.md CHANGELOG.md SoberPro-2.0.png
 build_release.py install.py install.sh migrate.py uninstall.py
 packaging/install-archive.sh.in packaging/soberpro.svg
 tests/disconnect.py tests/f8.c tests/install.bats tests/live_roblox.py
 tests/nested_smoke.py tests/run_nested.py tests/test_application.py
-tests/test_core.py tests/test_install.py tests/test_migration.py
+tests/test_gpu.py tests/test_core.py tests/test_install.py tests/test_migration.py
 tests/test_services.py tests/test_switching.py tests/test_theme.py
 """.split()
 MODULES = """
 __init__ __main__ analytics application control_pages database discovery
-launcher library library_pages overlay presence roblox settings sober
+gpu launcher library library_pages overlay presence roblox settings sober
 switching theme tracking ui visuals widgets workers x11
 """.split()
 

@@ -297,3 +297,68 @@ class SwitchingTests(unittest.TestCase):
                 ready.assert_called_once()
             finally:
                 watch.close()
+
+
+class GraphicsLaunchTests(unittest.TestCase):
+    setUp = SwitchingTests.setUp
+    empty = SwitchingTests.empty
+    query = SwitchingTests.query
+    warm = SwitchingTests.warm
+
+    def prepare(self, result=0, race=False):
+        from soberpro.settings import Settings
+        from soberpro.gpu import Plan
+        self.manager.gpu_settings = Settings()
+        self.plan = Plan("Intel", ("DRI_PRIME=pci-0000_00_02_0!",), ("mesa", "renderD128", "intel"))
+        for context in (patch("soberpro.gpu.detect"), patch("soberpro.gpu.preference", return_value=self.plan)):
+            context.start()
+            self.addCleanup(context.stop)
+
+        def query(args, callback):
+            if args[0] == "run":
+                self.assertIn("--command=sh", args)
+                self.assertIn("--env=" + self.plan.env[0], args)
+                self.assertNotIn(URL, args)
+                if race:
+                    self.output = NEW
+                callback(result, "GPU_OK\n")
+            else:
+                self.query(args, callback)
+        self.manager.query = query
+
+    def check_spawn(self, url):
+        self.spawn.assert_called_once()
+        self.assertEqual(self.spawn.call_args.args[0], ["flatpak", *self.plan.arguments(launch_arguments(url))])
+
+    def test_cold_gpu(self):
+        self.prepare()
+        self.empty()
+        self.manager.start(URL, internal=True)
+        self.check_spawn(URL)
+
+    def test_normal_gpu(self):
+        self.prepare()
+        self.empty()
+        self.manager.start()
+        self.check_spawn("")
+
+    def test_restart_gpu(self):
+        self.prepare()
+        ready, _ = self.warm()
+        self.empty()
+        ready()
+        self.check_spawn(URL)
+
+    def test_probe_failure(self):
+        self.prepare(1)
+        self.empty()
+        self.manager.start(URL, internal=True)
+        self.assertEqual(self.spawn.call_args.args[0], ["flatpak", *launch_arguments(URL)])
+        self.assertFalse(self.manager.gpu_env)
+
+    def test_probe_race(self):
+        self.prepare(race=True)
+        self.empty()
+        self.manager.start(URL, internal=True)
+        self.spawn.assert_not_called()
+        self.assertFalse(self.manager.busy)

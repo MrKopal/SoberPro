@@ -163,6 +163,7 @@ def main():
     overlay = Overlay(settings, renderer, x11)
     launcher = SessionManager(x11, Path(path).with_name("session.lock"))
     launcher.automatic = settings.auto_switch
+    launcher.gpu_settings = settings
     launcher.status.connect(window.launch_status.setText)
     def record(message):
         logging.info("%s", message)

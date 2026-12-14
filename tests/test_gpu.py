@@ -49,7 +49,7 @@ class Inventory(unittest.TestCase):
     def test_mesa_hybrids(self):
         for vendor, model, expected in (("1002", "Phoenix", "integrated"), ("1002", "Navi 23", "dedicated"),
                                         ("8086", "DG2", "dedicated"), ("1002", "unknown", "unknown")):
-            self.assertEqual(classify(vendor, AMD.pci, model, Path(".")), expected)
+            self.assertEqual(classify(vendor, AMD.pci, model), expected)
         for ig, dg in [(replace(IG, ids="1002:1235", driver="amdgpu"), AMD),
                        (IG, replace(AMD, ids="8086:1234", driver="xe"))]:
             self.assertEqual(plan([ig, dg]).env, ("DRI_PRIME=pci-0000_02_00_0!",))
@@ -66,3 +66,15 @@ class Inventory(unittest.TestCase):
         self.assertFalse(plan([IG, replace(AMD, ids="1002:abcd")], "manual", s.gpu_id).env)
         self.assertEqual(Settings.from_dict({"gpu_id": "--env=X"}).gpu_id, "")
         self.assertEqual(Settings.from_dict({"gpu_mode": "bad"}).gpu_mode, "system")
+
+    def test_usage_evidence(self):
+        from soberpro.gpu import evidence
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = Path(tmp)
+            (proc / "fdinfo").mkdir()
+            (proc / "environ").write_bytes(b"DRI_PRIME=x\0")
+            fd = proc / "fdinfo/5"
+            fd.write_text("drm-pdev: 0000:01:00.0\ndrm-engine-render: 0 ns")
+            self.assertEqual(evidence(proc, ("DRI_PRIME=x",)), (True, []))
+            fd.write_text("drm-pdev: 0000:01:00.0\ndrm-engine-render: 51 ns")
+            self.assertEqual(evidence(proc, ("DRI_PRIME=y",)), (False, [NV.pci]))

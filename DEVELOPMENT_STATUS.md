@@ -40,3 +40,8 @@ Bieżące informacje po publikacji znajdziesz na gałęzi develop.
 1. Inwentaryzacja PCI/DRM, zasilanie, polityka i zapis JSON. 6/6 testów GPU PASS
    w /tmp/gpu-test. Void glibc wykrył Intel 8086:9bca i915. Hybrydy symulowane.
    Następnie integracja SessionManager, próba Flatpak i panel.
+2. SessionManager i panel Grafika i wydajność gotowe. 89/89 unittest PASS
+   na Void glibc (w tym 76 regresji, instalator X11 i socket). Bats 4/4,
+   ShellCheck PASS. Próby w piaskownicy Sober 1.8.0 dla Intel GL i Vulkan PASS.
+   Bez gry, brak dowodu renderowania i fizycznych hybryd. Następnie dokumentacja,
+   audyt historii i paczki, publikacja tylko gałęzi funkcji.

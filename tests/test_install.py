@@ -29,6 +29,7 @@ class InstallationTests(unittest.TestCase):
             self.assertTrue(os.access(binary, os.X_OK))
             suite = binary.with_name("soberpro")
             self.assertTrue(os.access(suite, os.X_OK))
+            self.assertTrue((data / "soberpro/app/soberpro/gpu.py").is_file())
             result = subprocess.run([suite, "diagnose"], env=env, text=True, capture_output=True,
                                     timeout=10, check=True)
             self.assertEqual(json.loads(result.stdout)["application"], "2.1.1")

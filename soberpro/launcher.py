@@ -16,6 +16,7 @@ from PyQt6.QtCore import (
     pyqtSignal,
 )
 
+from . import gpu
 from .switching import Backend, Instance, Request, RestartBackend
 
 PS = ["ps", "--columns=application,instance,pid,child-pid"]
@@ -62,6 +63,12 @@ class SessionManager(QObject):
 
     def __init__(self, x11, lock_path=None, backend: Backend | None = None):
         super().__init__()
+        self.gpu_settings = None
+        self.gpu_plan = gpu.Plan("Wybór systemu")
+        self.probed = False
+        self.last_gpu = "Brak próby uruchomienia"
+        self.gpu_pid = None
+        self.gpu_env = ()
         self.x11 = x11
         self.backend = backend or RestartBackend(x11, self)
         self.lock = QLockFile(str(lock_path)) if lock_path else None
@@ -262,6 +269,13 @@ class SessionManager(QObject):
         elif self.internal:
             self.done("Nieprawidłowy adres serwera. Sober pozostaje otwarty.")
             return
+        self.gpu_plan = gpu.Plan("Wybór systemu")
+        self.probed = False
+        if self.gpu_settings and not self.config and self.gpu_settings.gpu_mode != "system":
+            try:
+                self.gpu_plan = gpu.preference(self.gpu_settings, gpu.detect())
+            except (OSError, ValueError, RuntimeError):
+                self.gpu_plan = gpu.Plan("Błąd wykrywania · wybór systemu")
         self.request = Request(self.url, tuple(arguments), place, job)
         self.inspect()
 
@@ -283,6 +297,13 @@ class SessionManager(QObject):
             windows = self.x11.games(mapped_only=False)
         except Exception:
             self.done("Nie można odczytać okien X11. Spróbuj ponownie.")
+            return
+        if self.phase == "gpu":
+            self.reap()
+            if rows or windows or self.children or not self.x11.alive:
+                self.done("Nie potwierdzono wolnej sesji po sprawdzeniu GPU.")
+                return
+            self.spawn()
             return
         if self.phase == "exited":
             # Both pidfds fired. A new instance/window is never the one that was authorised.
@@ -400,14 +421,27 @@ class SessionManager(QObject):
         else:
             self.done("Przekazano prośbę do istniejącej instancji. Sprawdź wynik w grze.", True)
 
+    def gpu_checked(self, code, output):
+        self.probed = True
+        if code or output.strip() != "GPU_OK":
+            self.gpu_plan = gpu.Plan(self.gpu_plan.status + " · test Flatpak nieudany · wybór systemu")
+        # A different client may have appeared during the sandbox check.
+        self.inspect()
+
     def spawn(self):
+        plan = self.gpu_plan
+        if plan.env and not self.probed:
+            self.stage("gpu", "Sprawdzanie sterownika i zmiennych w piaskownicy Sobera…")
+            base = launch_arguments("", self.installation if self.multiple_installations else "")
+            self.query(gpu.probe_arguments(plan, base), self.guarded(self.gpu_checked))
+            return
         self.stage("starting", "Uruchamianie Sobera…")
         args = self.request.arguments if self.request else launch_arguments(self.url)
         # A detached process survives closing the settings application.
         # Do not inherit output: Roblox links may contain authentication tickets.
         try:
             self.child = subprocess.Popen(
-                ["flatpak", *args],
+                ["flatpak", *plan.arguments(args)],
                 start_new_session=True,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
@@ -416,6 +450,10 @@ class SessionManager(QObject):
         except OSError:
             self.done("Nie udało się uruchomić Flatpaka.")
             return
+        if not self.config:
+            self.gpu_pid = self.child.pid
+            self.gpu_env = plan.env
+            self.last_gpu = plan.status + (" · test Flatpak OK" if plan.env else "")
         self.children.append(self.child)
         self.reaper.start()
         self.url = ""

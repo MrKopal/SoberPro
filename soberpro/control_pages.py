@@ -4,6 +4,7 @@ from PyQt6.QtCore import QUrl
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import QLineEdit, QMessageBox
 
+from . import gpu
 from .ui import Choice, Switch, button, label, row
 from .widgets import Page, action, card, note
 
@@ -125,6 +126,29 @@ class Preferences(Page):
             box, "resolve_titles", "Pobieraj brakujące nazwy i ikony gier automatycznie z Roblox"
         )
         box.addWidget(note("Wysyła ID miejsca i doświadczenia do Roblox w trakcie gry."))
+        graphics = card(self.content)
+        self.gpu_mode = Choice()
+        self.gpu_mode.setAccessibleName("Tryb wyboru GPU")
+        for value, title in gpu.MODES.items():
+            self.gpu_mode.addItem(title, value)
+        self.gpu_mode.setCurrentIndex(self.gpu_mode.findData(self.settings.gpu_mode))
+        self.gpu_device = Choice()
+        self.gpu_device.setAccessibleName("Karta graficzna Sobera")
+        row(graphics, label("Grafika i wydajność", "title"), None,
+            button("Odśwież", self.scan_gpu, "refresh"), button("Przywróć domyślne", self.reset_gpu))
+        graphics.addWidget(note("Tryb automatyczny preferuje kartę dedykowaną, a oszczędny zintegrowaną. "
+                                "Zmiana wymaga ponownego uruchomienia Sobera. Nie przerywa gry."))
+        graphics.addWidget(self.gpu_mode)
+        graphics.addWidget(self.gpu_device)
+        self.inventory = note("")
+        self.next_gpu = note("", "")
+        self.gpu_info = note("")
+        for widget in (self.inventory, self.next_gpu, self.gpu_info):
+            graphics.addWidget(widget)
+        self.scan_gpu()
+        self.gpu_mode.activated.connect(self.choose_gpu)
+        self.gpu_device.activated.connect(self.choose_gpu)
+        suite.launcher.dispatched.connect(self.last_launch)
         switching = card(self.content)
         switching.addWidget(label("Zmiana serwera", "title"))
         self.auto = self.option(
@@ -160,6 +184,53 @@ class Preferences(Page):
         discord.addWidget(self.feedback)
         suite.rpc.status.connect(self.feedback.setText)
         self.refresh()
+
+    def last_launch(self):
+        self.gpu_info.setText("Ostatni start: " + self.s.launcher.last_gpu
+                              + "\nUżycie GPU niepotwierdzone. Odśwież podczas gry.")
+
+    def scan_gpu(self):
+        try:
+            self.cards = gpu.detect()
+        except (OSError, ValueError, RuntimeError):
+            self.cards = []
+        self.gpu_device.clear()
+        self.gpu_device.addItem("Wybierz kartę…", "")
+        kinds = {"integrated": "zintegrowana", "dedicated": "dedykowana", "unknown": "typ nieznany"}
+        lines = []
+        for card in self.cards:
+            name = f"{card.vendor} {card.model} · {card.pci}"
+            self.gpu_device.addItem(name, card.key)
+            lines.append(f"{name} · {kinds[card.kind]} · {card.driver or 'brak sterownika'} · {card.mechanism}")
+        self.inventory.setText("\n".join(lines or ["Nie wykryto kart PCI."]) + "\n" + gpu.power())
+        self.gpu_device.setCurrentIndex(max(0, self.gpu_device.findData(self.settings.gpu_id)))
+        self.preview_gpu()
+        self.last_launch()
+        launcher = self.s.launcher
+        pid, env = launcher.gpu_pid, launcher.gpu_env
+        if pid:
+            def show(result, error):
+                if pid == launcher.gpu_pid:
+                    self.gpu_info.setText("Ostatni start: " + launcher.last_gpu + "\n"
+                                          + (result or "Użycie GPU niepotwierdzone"))
+            self.s.local.submit(lambda: gpu.diagnostics(pid, env), show)
+
+    def preview_gpu(self):
+        self.gpu_device.setVisible(self.settings.gpu_mode == "manual")
+        plan = gpu.preference(self.settings, self.cards)
+        self.next_gpu.setText("Następny start: " + plan.status
+                              + (" · wymaga testu Flatpak" if plan.env else ""))
+
+    def choose_gpu(self):
+        self.settings.gpu_mode = self.gpu_mode.currentData()
+        self.settings.gpu_id = self.gpu_device.currentData()
+        self.preview_gpu()
+        self.s.window.changed.emit()
+
+    def reset_gpu(self):
+        self.gpu_mode.setCurrentIndex(self.gpu_mode.findData("auto"))
+        self.gpu_device.setCurrentIndex(0)
+        self.choose_gpu()
 
     def option(self, layout, key, title):
         switch = Switch(self.s.window.theme, title)
