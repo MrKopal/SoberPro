@@ -89,6 +89,25 @@ class SwitchingTests(unittest.TestCase):
         self.assertEqual(self.finished, [True])
         self.assertEqual(len(self.manager.timing), 3)
 
+    def test_place_only_needs_real_connection(self):
+        self.empty()
+        self.manager.start(join_url(101), internal=True)
+        self.x.games.return_value = [Mock(xid=70)]
+        self.manager.verify()
+        self.assertEqual(self.finished, [])
+        self.manager.observed(Visit(101, JOB), self.child.pid)
+        self.assertEqual(self.finished, [True])
+
+    def test_cancel_start_cannot_spawn_while_flatpak_registers(self):
+        self.empty()
+        self.manager.start(URL, internal=True)
+        self.manager.cancel()
+        self.manager.start(URL, internal=True)
+        self.spawn.assert_called_once()
+        self.child.poll.return_value = 1
+        self.manager.start(URL, internal=True)
+        self.assertEqual(self.spawn.call_count, 2)
+
     def test_cold_launch_and_failed_child(self):
         self.empty()
         self.child.poll.return_value = 17

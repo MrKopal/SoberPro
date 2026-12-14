@@ -463,11 +463,11 @@ class SessionManager(QObject):
             )
 
     def connecting(self):
-        if not (self.request and self.request.job and self.can_observe):
+        if not (self.request and self.request.place and self.can_observe):
             self.done("Potwierdzono okno Sobera w X11/XWayland. Sprawdź wynik w grze.", True)
             return
         self.stage(
-            "connecting", f"Łączenie z serwerem {self.request.job[:8]}… Czekam na potwierdzenie."
+            "connecting", "Łączenie z grą… Czekam na potwierdzenie serwera."
         )
         self.deadline = time.monotonic() + 90
         self.wait_timer.start()
@@ -479,10 +479,10 @@ class SessionManager(QObject):
         if self.child and wrapper is not None and str(self.child.pid) != str(wrapper):
             return
         self.timing["Połączenie"] = time.monotonic() - self.stage_start
-        if (visit.place, visit.job) == (self.request.place, self.request.job):
-            self.done("Potwierdzono serwer " + visit.job, True)
+        if visit.place == self.request.place and (not self.request.job or visit.job == self.request.job):
+            self.done("Potwierdzono serwer docelowy." if self.request.job else "Połączono z grą.", True)
         else:
-            self.done("Połączenie z innym serwerem. Otrzymano " + visit.job)
+            self.done("Połączenie z innym serwerem. Roblox nie potwierdził wybranego celu.")
 
 
 # Preserve imports and CLI consumers of the former 1.x launcher.
