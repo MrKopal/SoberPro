@@ -31,7 +31,7 @@ class InstallationTests(unittest.TestCase):
             self.assertTrue(os.access(suite, os.X_OK))
             result = subprocess.run([suite, "diagnose"], env=env, text=True, capture_output=True,
                                     timeout=10, check=True)
-            self.assertEqual(json.loads(result.stdout)["application"], "2.1.1")
+            self.assertEqual(json.loads(result.stdout)["application"], "2.2.0-dev")
             if shutil.which("shellcheck"):
                 subprocess.run(["shellcheck", binary, suite], check=True)
             desktop = data / "applications/soberpro.desktop"

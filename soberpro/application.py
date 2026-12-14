@@ -22,7 +22,9 @@ from PyQt6.QtWidgets import (
 from . import __version__
 from .control_pages import Preferences, SoberPage
 from .database import LocalStore
-from .discovery import Browser, Explorer
+from .discovery import Explorer
+from .browser import Browser
+from .servers import Discovery
 from .library_pages import Favourites, History, Overview, Statistics
 from .presence import Presence
 from .roblox import Client, join_url
@@ -60,6 +62,7 @@ class SoberPro(QWidget):
         self.work = Workers(self)
         self.local = Workers(self)
         self.api = Client()
+        self.discovery = Discovery(self.api)
         self.requested_game = None
         self.rpc = Presence(self)
         self.control = Control()
@@ -192,7 +195,7 @@ class SoberPro(QWidget):
 
     def go(self, index):
         if index != 3:
-            self.browser.cancel()
+            self.browser.scan.cancel()
         if index != 2:
             self.explorer.cancel()
         self.nav.button(index).setChecked(True)
@@ -206,7 +209,7 @@ class SoberPro(QWidget):
         index = self.stack.currentIndex()
         if index in (0, 4, 5, 6):
             self.pages[index].refresh()
-        elif index == 3 and self.browser.exclude.isChecked():
+        elif index == 3:
             self.browser.render()
 
     def notify(self, message):
@@ -436,6 +439,7 @@ class SoberPro(QWidget):
         self.expire.stop()
         self.pulse.stop()
         self.check.stop()
+        self.browser.scan.cancel()
         self.api.cancelled.set()
         self.work.close()
         self.local.close()

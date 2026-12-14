@@ -45,3 +45,4 @@ Wszystkie cztery pobrane pliki identyczne bajtowo, tar.gz ma 230394 bajty.
 SHA-256 e17675ccc0c599dbb34488684fa0a545f25dfe4a52cc079cc5fa45e459bfda78.
 Gałąź domyślna school-work pozostała bez zmian. Rozwój jest oddzielony od instalacji.
 - 9. Na develop przygotowano punkt wznowienia. Następny krok to izolowane testy dokładnych filtrów.
+- 10. feature/server-filters, 2.2.0-dev. 85/85 PASS. Publiczne MM2, 15 z 50 zgodnych z dokładnie 2, ten sam serwer potwierdzony drugim zapytaniem. Zmiana zaludnienia i anulowanie sprawdzone w testach. Następnie panel F9, bez zmian na main.

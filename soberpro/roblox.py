@@ -295,11 +295,11 @@ class Client:
             and artwork_url(item.get("imageUrl"))
         }
 
-    def servers(self, place, descending=False, cursor="", *, fresh=False, stop=None):
+    def servers(self, place, descending=False, cursor="", *, hide_full=True, fresh=False, stop=None):
         params = {
             "sortOrder": "Desc" if descending else "Asc",
             "limit": 50,
-            "excludeFullGames": "true",
+            "excludeFullGames": "true" if hide_full else "false",
         }
         if cursor:
             params["cursor"] = cursor
@@ -319,4 +319,6 @@ class Client:
             except (ValueError, KeyError, TypeError):
                 continue
         token = result.get("nextPageCursor")
-        return rows, token if isinstance(token, str) and len(token) < 4096 else ""
+        if token is not None and (not isinstance(token, str) or len(token) > 4096):
+            raise ApiError("Nieprawidłowy kursor następnej strony.")
+        return rows, token or ""

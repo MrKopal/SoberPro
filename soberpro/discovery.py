@@ -1,16 +1,14 @@
 """Explorer and cursor-based public server browser."""
 
-import random
 import threading
-import time
 from dataclasses import replace
 
 from PyQt6.QtCore import QBuffer, QByteArray, QIODevice, QSize, Qt
 from PyQt6.QtGui import QImageReader, QPixmap
-from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QVBoxLayout
 
 from .roblox import lookup
-from .ui import Choice, button, label, row
+from .ui import button, label, row
 from .widgets import Page, action, card, clear, favourite_button, meter, note
 
 
@@ -192,170 +190,8 @@ class Explorer(Page):
 
 
 def filtered(servers, mode, visited, descending):
-    def keep(server):
-        if server.job in visited:
-            return False
-        if mode == 1:
-            return server.playing <= 2
-        if mode == 2:
-            return server.playing * 4 >= 3 * server.capacity
-        return True
+    """Compatibility for the original three browser filters."""
+    from .servers import Filters
 
-    return sorted(filter(keep, servers), key=lambda s: s.playing, reverse=descending)
-
-
-class Browser(Page):
-    def __init__(self, suite):
-        super().__init__(suite, "Serwery publiczne")
-        self.game = None
-        self.cursors = [""]
-        self.servers = []
-        self.next = ""
-        self.version = 0
-        self.stop = threading.Event()
-        self.loaded = 0
-        self.loading = False
-        self.title = note("Wybierz grę w katalogu.", "title")
-        row(self.content, self.title, button("Wybierz grę", lambda: self.s.go(2)))
-        self.options = card(self.content)
-        self.rejoin = button("Wróć na ostatni", self.previous)
-        self.options.addWidget(self.rejoin)
-        self.sort = Choice()
-        self.sort.addItems(["Najmniej graczy", "Najwięcej graczy"])
-        self.sort.setAccessibleName("Sortuj według liczby graczy")
-        self.sort.currentIndexChanged.connect(self.first)
-        self.filter = Choice()
-        self.filter.addItems(["Dowolne", "0–2 graczy", "Co najmniej 75%"])
-        self.filter.setAccessibleName("Zapełnienie")
-        self.filter.currentIndexChanged.connect(self.render)
-        self.reload = button("", lambda: self.fetch([""], fresh=True), "refresh", "Odśwież od pierwszej strony")
-        row(self.options, self.sort, self.filter, None, self.reload)
-        self.exclude = QCheckBox("Pomiń odwiedzone w ciągu 24 godz.")
-        self.exclude.toggled.connect(self.render)
-        row(
-            self.options,
-            self.exclude,
-            None,
-            button("Losowy", self.random),
-            action("Zmień serwer", self.hop),
-        )
-        self.status = note("")
-        self.back = button("Wstecz", lambda: self.fetch(self.cursors[:-1]))
-        self.forward = button("Dalej", lambda: self.fetch(self.cursors + [self.next]))
-        row(self.content, self.status, self.back, self.forward)
-        self.results = QVBoxLayout()
-        self.content.addLayout(self.results)
-        self.render()
-
-    def open(self, game):
-        self.game = game
-        self.cursors = [""]
-        self.title.setText(game.title + f"   ·   {game.place}")
-        self.first()
-
-    def refresh(self):
-        if self.game:
-            self.render()
-
-    def previous(self):
-        record = self.s.store.last_server(self.game.place)
-        if record:
-            self.s.play(self.game, record["job"])
-
-    def first(self):
-        self.fetch([""])
-
-    def cancel(self):
-        self.stop.set()
-        self.version += 1
-        self.loading = False
-
-    def fetch(self, cursors, *, fresh=False):
-        if not self.game:
-            return
-        self.cancel()
-        stop = self.stop = threading.Event()
-        version, place, desc = self.version, self.game.place, bool(self.sort.currentIndex())
-        self.loading = True
-        self.servers, self.next = [], ""
-        self.render()
-
-        def complete(result, error):
-            if version != self.version:
-                return
-            self.loading = False
-            if result:
-                self.loaded = time.monotonic()
-                self.cursors = cursors
-                self.servers, self.next = result
-            self.render()
-            if error:
-                self.status.setText(error)
-
-        self.s.work.submit(lambda: self.s.api.servers(place, desc, cursors[-1], fresh=fresh, stop=stop), complete)
-
-    def eligible(self):
-        visited = set()
-        if self.game and self.exclude.isChecked():
-            visited = self.s.store.visited(self.game.place, int(time.time()) - 86400)
-        return filtered(
-            self.servers, self.filter.currentIndex(), visited, bool(self.sort.currentIndex())
-        )
-
-    def random(self):
-        self.choose(self.eligible())
-
-    def hop(self):
-        recent = self.s.store.history(1)
-        last = self.s.visit.job if self.s.visit else recent[0]["job"] if recent else None
-        self.choose([server for server in self.eligible() if server.job != last])
-
-    def join(self, server):
-        if server not in self.servers or self.loading:
-            return
-        if time.monotonic() - self.loaded > 20:
-            self.status.setText("Lista nieaktualna. Odśwież ją i ponownie wybierz serwer.")
-            return
-        self.s.play(self.game, server.job)
-
-    def choose(self, pool):
-        pool = [s for s in pool if s.playing < s.capacity]
-        if pool:
-            self.join(random.choice(pool))
-        else:
-            self.s.notify("Brak wolnych serwerów spełniających warunki na tej stronie.")
-
-    def render(self):
-        clear(self.results)
-        self.rejoin.setVisible(bool(self.game and self.s.store.last_server(self.game.place)))
-        self.options.parentWidget().setEnabled(bool(self.game) and not self.loading)
-        self.forward.setEnabled(bool(self.next) and not self.loading)
-        self.back.setEnabled(len(self.cursors) > 1 and not self.loading)
-        if not self.game:
-            self.status.setText("Wybierz „Serwery” przy grze w katalogu lub ulubionych.")
-            return
-        if self.loading:
-            self.status.setText("Pobieranie serwerów…")
-            return
-        rows = self.eligible()
-        self.status.setText(
-            f"Strona {len(self.cursors)}   ·   {len(rows)} z {len(self.servers)}"
-            "   ·   Losowanie i filtry dotyczą tej strony."
-        )
-        if not rows:
-            self.results.addWidget(note("Brak dopasowań. Zmień filtr lub sprawdź następną stronę."))
-        for server in rows:
-            box = card(self.results)
-            ident = label(server.job[:8], "section")
-            ident.setToolTip(server.job)
-            occupancy = f"{server.playing} / {server.capacity}"
-            join = button("Dołącz", lambda srv=server: self.join(srv))
-            join.setEnabled(server.playing < server.capacity)
-            join.setAccessibleName(f"Dołącz do {server.job}")
-            row(
-                box,
-                ident,
-                meter(server.playing, server.capacity, occupancy),
-                label(occupancy),
-                join,
-            )
+    return Filters(("all", "low", "high")[mode], full=False, recent=True,
+                   descending=descending).matching(servers, visited=visited)

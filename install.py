@@ -204,6 +204,8 @@ def main():
         "control_pages",
         "database",
         "discovery",
+        "browser",
+        "servers",
         "library_pages",
         "presence",
         "roblox",
