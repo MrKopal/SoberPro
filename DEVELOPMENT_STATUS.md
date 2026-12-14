@@ -34,3 +34,9 @@ Nie ma otwartych błędów krytycznych w wykonanych testach. Rola Sheriff,
 fizyczne skróty w grze, Void i labwc pozostają do weryfikacji.
 Bieżące informacje po publikacji znajdziesz na gałęzi develop.
 - 8. Instalacja i pulpit PASS. Następny krok to weryfikacja uprawnień, publikacja main i tagu v2.1.1 w prywatnym repozytorium oraz sprawdzenie plików wydania.
+
+## feature/gpu-manager · baza d44fdae, kopia backup/pre-gpu-d44fdae
+
+1. Inwentaryzacja PCI/DRM, zasilanie, polityka i zapis JSON. 6/6 testów GPU PASS
+   w /tmp/gpu-test. Void glibc wykrył Intel 8086:9bca i915. Hybrydy symulowane.
+   Następnie integracja SessionManager, próba Flatpak i panel.

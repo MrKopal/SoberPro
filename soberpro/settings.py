@@ -9,6 +9,7 @@ import tempfile
 
 import re
 from .library import PRESETS
+from .gpu import MODES, PCI
 
 
 def xdg(variable, fallback):
@@ -45,6 +46,8 @@ class Settings:
     share_title: bool = False
     share_art: bool = False
     share_time: bool = False
+    gpu_mode: str = "auto"
+    gpu_id: str = ""
 
     @property
     def mode(self):
@@ -62,6 +65,10 @@ class Settings:
             if type(value) is type(getattr(result, item.name)):
                 setattr(result, item.name, value)
         result.version = 2
+        if result.gpu_mode not in MODES:
+            result.gpu_mode = "system"
+        if not re.fullmatch(PCI + r"/[0-9a-f]{4}:[0-9a-f]{4}", result.gpu_id):
+            result.gpu_id = ""
         if data.get("mode") == "Disabled":
             result.enabled = False
         if result.preset not in PRESETS and result.preset != "PNG":
