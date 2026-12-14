@@ -50,3 +50,14 @@ Bieżące informacje po publikacji znajdziesz na gałęzi develop.
    i historii bez trafień. Nie publikować wydania. Po wypchnięciu feature/gpu-manager
    wykonać próby z VERIFICATION.md na Fedorze i laptopie Intel + GTX 1650.
    Brak potwierdzenia renderera gry, Sheriff, F8 w grze, labwc i DMS.
+
+## Wydanie produkcyjne 2.1.2 · GPU Manager
+
+Baza e4e13c2, zdalny main d44fdae bez rozbieżności. Automatyczny wybór jest
+domyślny. Pozostają mechanizm kontrolowanego restartu i dokładne cele serwera.
+Na Void glibc PASS 90/90 unittest bez pominięć, 4/4 Bats i ShellCheck.
+Instalator z paczki 2.1.2 PASS na czystym koncie testowym i przy aktualizacji
+z 2.1.1 w oddzielnych katalogach HOME. Potwierdzono wersję, wpis pulpitu,
+kopię, zgodność sum konfiguracji i PNG. Poprzednie wydanie pozostaje do powrotu.
+Po publikacji sprawdzić GTX 1650 w grze na labwc/DMS oraz Fedorę według
+VERIFICATION.md. Nie potwierdzono fizycznego renderowania na NVIDIA.

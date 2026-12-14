@@ -1,10 +1,10 @@
 # Zmiany w SoberPro
 
-## W przygotowaniu · GPU Manager
+## 2.1.2 · GPU Manager
 
 - Cztery tryby wyboru grafiki, zapis w konfiguracji v2 i diagnostyka na żądanie.
 - Wspólny start przez SessionManager z próbą sterownika Flatpak i ponowną kontrolą instancji.
-- Paczka gpu-preview z modułem i testami. Brak zmian w stabilnym wydaniu v2.1.1.
+- Automatyczna preferencja karty dedykowanej, NVIDIA PRIME i Mesa po PCI. Przy braku potwierdzenia pozostaje wybór systemu. Powrót przez v2.1.1.
 
 ## 2.1.1 · odzyskanie stabilnej wersji
 

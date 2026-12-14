@@ -10,7 +10,7 @@ import tarfile
 from soberpro import __version__
 
 ROOT = Path(__file__).resolve().parent
-NAME = f"SoberPro-{__version__}-gpu-preview-Linux.tar"
+NAME = f"SoberPro-{__version__}-Linux.tar"
 FILES = """
 .gitignore README.md RESEARCH.md VERIFICATION.md PUBLISH.md RECOVERY.md CHANGELOG.md SoberPro-2.0.png
 build_release.py install.py install.sh migrate.py uninstall.py

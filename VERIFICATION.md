@@ -1,4 +1,6 @@
-# Weryfikacja SoberPro 2.1.1
+# Weryfikacja SoberPro 2.1.2
+
+## Poprzednie wydanie 2.1.1
 
 Środowisko testowe z 14 grudnia 2026 obejmowało Fedorę 45, KDE Plasma,
 Wayland z XWayland, Flatpak Sober 1.8.0, Python 3.15.2 i Qt 6.11.2.
@@ -55,7 +57,7 @@ serwer, sprawdź komunikat potwierdzenia, wybierz inny i potwierdź restart.
 Porównaj wpisy bieżącego logu lokalnie. Sprawdź aktywne okno, celownik i F8.
 Nie udostępniaj logów ani identyfikatorów sesji.
 
-## Gałąź feature/gpu-manager · oddzielne wyniki
+## Wydanie 2.1.2 · GPU Manager
 
 Void Linux glibc 2.41, Python 3.14.8, Qt 6.12.1, PyQt6 i python-xlib w tymczasowym
 venv. PASS 90/90 unittest bez pominięć (76 istniejących i 14 nowych), 4/4 Bats,
@@ -93,7 +95,7 @@ Brak dostępu, osobny proces renderera, brak liczników lub PID oznacza brak
 potwierdzenia. Samo otwarcie urządzenia, nazwa GPU w wykazie Vulkan, obecność
 procesu w nvidia-smi lub wpis inicjalizacji w logu nie wystarczają.
 
-### Próba przed scaleniem
+### Próba sprzętowa po wydaniu
 
 1. Na Fedorze i laptopie Intel + GTX 1650 sprawdź lspci -nnk, flatpak --gl-drivers
    i flatpak list --runtime. Zamknij panel i grę, uruchom python3 -B -m soberpro show

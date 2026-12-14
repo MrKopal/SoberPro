@@ -1,6 +1,6 @@
-# SoberPro 2.1.1
+# SoberPro 2.1.2
 
-## Grafika i wydajność · wersja testowa feature/gpu-manager
+## Grafika i wydajność
 
 W Ustawieniach wybierz tryb dla następnego uruchomienia Sobera. Dotyczy też
 szybkiego startu, skrótów SoberPro, ponownego wejścia i zmiany serwera.
@@ -31,8 +31,7 @@ w krótkiej sesji powłoki w piaskownicy Sobera. Po starcie kliknij Odśwież,
 aby odczytać środowisko procesu i dostępne liczniki renderowania DRM.
 Wynik próby nie potwierdza użycia karty przez grę. Patrz VERIFICATION.md.
 
-Archiwa tej gałęzi mają dopisek gpu-preview. Wersja bazowa aplikacji to 2.1.1.
-Instalacja i aktualizacja przez sh install.sh używają tego samego manifestu.
+Instalacja i aktualizacja przez `sh install-soberpro.sh` używają tego samego manifestu.
 Odinstalowanie zachowuje preferencje zgodnie z RECOVERY.md.
 
 Niezależny projekt społecznościowy. Roblox i twórcy Sobera nie wydają ani nie wspierają tego programu.
@@ -64,7 +63,7 @@ Jeśli masz tylko archiwum, rozpakuj je w pustym katalogu. Z repozytorium możes
 od razu wywołać ostatnie polecenie w katalogu źródłowym.
 
 ```sh
-tar -xf SoberPro-2.1.1-Linux.tar.gz
+tar -xf SoberPro-2.1.2-Linux.tar.gz
 cd SoberPro
 sh install.sh
 ```
@@ -89,7 +88,7 @@ xbps-install -S python3 python3-pyqt6 python3-pyqt6-gui python3-pyqt6-widgets \
 
 Wróć do zwykłego użytkownika i wywołaj instalator w sesji graficznej.
 Obsługa Void zależy od działającego Flatpaka, X11 i pakietów dla danej architektury.
-Wydanie 2.1.1 sprawdzono na Fedorze 45 z KDE i XWayland oraz na wirtualnym X11. Void, musl, labwc i DMS wymagają osobnego sprawdzenia.
+SoberPro 2.1.2 sprawdzono automatycznie na Void glibc. Testy gry na Fedorze dotyczą 2.1.1. Fizyczne GTX 1650, labwc i DMS wymagają weryfikacji.
 
 ### Tryby instalacji
 
@@ -157,7 +156,7 @@ tytułu, grafiki i czasu. Sober może mieć włączoną własną integrację.
 
 ## Powrót do 1.2
 
-Zamknij SoberPro. Uruchom `python3 uninstall.py` z katalogu wersji 2.1.1,
+Zamknij SoberPro. Uruchom `python3 uninstall.py` z katalogu wersji 2.1.2,
 potem `python3 install.py --isolated` z rozpakowanej poprzedniej wersji.
 Deinstalator usuwa wyłącznie niezmienione pliki z manifestu. Zachowuje dane,
 kopie i środowisko. Poprzednia wersja użyje wcześniejszych danych.
@@ -229,7 +228,7 @@ Wtedy wyczyść skrót aplikacji i przypisz w compositorze polecenie
 `~/.local/bin/soberpro toggle` (użyj pełnej ścieżki).
 Pozostałe polecenia: `show`, `launch`, `mode enabled`, `mode disabled`,
 `diagnose`. Stare `mode follow` pozostaje aliasem `mode enabled`.
-Wersja 2.1.1 zachowuje preferencję F9. Panel F9, dokładne filtry i znajomi pozostają eksperymentalne i są wyłączone w tym wydaniu.
+Wersja 2.1.2 zachowuje preferencję F9. Panel F9, dokładne filtry i znajomi pozostają eksperymentalne i są wyłączone w tym wydaniu.
 
 Nakładka pojawia się nad aktywnym normalnym oknem Sobera, również nad jego
 ekranem startowym, gdy kursor jest w środku. Nie zmienia oryginalnego
