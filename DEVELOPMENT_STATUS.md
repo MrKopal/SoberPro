@@ -47,3 +47,9 @@ Gałąź domyślna school-work pozostała bez zmian. Rozwój jest oddzielony od 
 - 9. Na develop przygotowano punkt wznowienia. Następny krok to izolowane testy dokładnych filtrów.
 - 10. feature/server-filters, 2.2.0-dev. 85/85 PASS. Publiczne MM2, 15 z 50 zgodnych z dokładnie 2, ten sam serwer potwierdzony drugim zapytaniem. Zmiana zaludnienia i anulowanie sprawdzone w testach. Następnie panel F9, bez zmian na main.
 - 11. feature/quick-overlay, 91/91 PASS. Xvfb potwierdził panel F9 i Esc, KWin potwierdził IPC i powrót fokusu na testowym oknie także pełnoekranowym. Symulowane F9 pod KWin nie otworzyło panelu. W grze sprawdzenie fizycznego skrótu pozostaje otwarte. Następnie osobna integracja kontaktów.
+
+12. Funkcję kontaktów zachowano na osobnej gałęzi feature/join-friend.
+Obie listy znajomych zwróciły HTTP 403. Na 97 testów tej gałęzi wszystkie przeszły.
+Potwierdzono anonimowy odczyt publicznego profilu, statusu i awatara.
+Faktyczne dołączenie do znajomego pozostaje niezweryfikowane.
+- 13. Na develop weryfikowane są filtry i panel, bez integracji kontaktów i bez instalacji na pulpicie. Stabilne wydanie pozostaje v2.1.1.
