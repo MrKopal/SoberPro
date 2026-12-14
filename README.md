@@ -1,4 +1,26 @@
-# SoberPro 2.1.2
+# SoberPro 2.1.3
+
+## Quick Overlay
+
+Podczas gry naciśnij **F9**. Ponowne F9 lub **Esc** zamyka panel i prosi
+menedżer okien o przywrócenie fokusu grze. F8 nadal przełącza celownik.
+Zapisane skróty mają pierwszeństwo. Konflikt rozwiąż w Ustawieniach.
+
+- **Zmień serwer → Dokładnie 2 graczy → Dołącz** pomija bieżący serwer i pełne
+  instancje. Liczba dotyczy chwili sprawdzenia przed dołączeniem gracza.
+- **Serwery** obsługują dokładną liczbę, minimum, maksimum i zakres włącznie.
+  Skanuj dalej pobiera po jednej stronie do 30 stron. Możesz anulować odczyt.
+  Wspólny limit trzech zapytań na minutę obejmuje ponowne sprawdzenie serwera.
+- **Dołącz do znajomego** umożliwia wyszukanie profilu w pobranych wynikach.
+  Wpisz swój login lub ID i wybierz **Pobierz znajomych**. Profile są ładowane
+  partiami po 50. Roblox może odmówić dostępu (HTTP 403). Możesz wtedy wpisać
+  login lub ID znajomego i wybrać **Dodaj**, aby zapisać lokalny kontakt.
+  Aplikacja nie pobiera ciasteczek. Korzysta z publicznych danych Roblox.
+  **Dołącz** wymaga ujawnienia miejsca i instancji, wolnego miejsca wśród
+  maksymalnie trzech stron publicznych serwerów i ponownego potwierdzenia
+  obecności. Brak potwierdzenia pozostawia bieżącą grę otwartą.
+- **Połącz ponownie** używa ID aktualnego serwera. **Celownik** daje dostęp
+  do przełącznika i zapisanych wzorów.
 
 ## Grafika i wydajność
 
@@ -63,7 +85,7 @@ Jeśli masz tylko archiwum, rozpakuj je w pustym katalogu. Z repozytorium możes
 od razu wywołać ostatnie polecenie w katalogu źródłowym.
 
 ```sh
-tar -xf SoberPro-2.1.2-Linux.tar.gz
+tar -xf SoberPro-2.1.3-Linux.tar.gz
 cd SoberPro
 sh install.sh
 ```
@@ -88,7 +110,7 @@ xbps-install -S python3 python3-pyqt6 python3-pyqt6-gui python3-pyqt6-widgets \
 
 Wróć do zwykłego użytkownika i wywołaj instalator w sesji graficznej.
 Obsługa Void zależy od działającego Flatpaka, X11 i pakietów dla danej architektury.
-SoberPro 2.1.2 sprawdzono automatycznie na Void glibc. Testy gry na Fedorze dotyczą 2.1.1. Fizyczne GTX 1650, labwc i DMS wymagają weryfikacji.
+Wyniki testów 2.1.3 są w VERIFICATION.md. Testy gry na Fedorze dotyczą 2.1.1. Fizyczne GTX 1650, labwc i DMS wymagają weryfikacji.
 
 ### Tryby instalacji
 
@@ -118,7 +140,7 @@ SoberPro 2.1.2 sprawdzono automatycznie na Void glibc. Testy gry na Fedorze doty
   Dla MM2 wpisz `place:142823291` lub `universe:66654135`. Sama liczba najpierw
   oznacza miejsce. Gwiazdka zapisuje grę lokalnie. Opis rozwija tekst gry.
 - **Serwery** pobiera strony po maksymalnie 50 pozycji. Sortowanie działa na serwerze
-  Roblox. Filtry, losowanie i zmiana serwera dotyczą bieżącej strony. Możesz pominąć
+  Roblox. Filtry, losowanie i zmiana serwera obejmują pobrane strony. Możesz pominąć
   odwiedzone w ciągu 24 godzin. Historia pozwala wrócić na konkretny serwer.
   Wyniki mają 10 s pamięci podręcznej. Po 20 s od wyświetlenia wybierz odświeżanie.
   Przy braku wyników dla filtra sprawdź kolejną stronę lub zmień kierunek sortowania.
@@ -156,7 +178,7 @@ tytułu, grafiki i czasu. Sober może mieć włączoną własną integrację.
 
 ## Powrót do 1.2
 
-Zamknij SoberPro. Uruchom `python3 uninstall.py` z katalogu wersji 2.1.2,
+Zamknij SoberPro. Uruchom `python3 uninstall.py` z katalogu wersji 2.1.3,
 potem `python3 install.py --isolated` z rozpakowanej poprzedniej wersji.
 Deinstalator usuwa wyłącznie niezmienione pliki z manifestu. Zachowuje dane,
 kopie i środowisko. Poprzednia wersja użyje wcześniejszych danych.
@@ -228,7 +250,7 @@ Wtedy wyczyść skrót aplikacji i przypisz w compositorze polecenie
 `~/.local/bin/soberpro toggle` (użyj pełnej ścieżki).
 Pozostałe polecenia: `show`, `launch`, `mode enabled`, `mode disabled`,
 `diagnose`. Stare `mode follow` pozostaje aliasem `mode enabled`.
-Wersja 2.1.2 zachowuje preferencję F9. Panel F9, dokładne filtry i znajomi pozostają eksperymentalne i są wyłączone w tym wydaniu.
+Dla panelu F9 użyj polecenia `~/.local/bin/soberpro quick` w KDE lub labwc. Wyczyść wtedy skrót panelu w ustawieniach SoberPro.
 
 Nakładka pojawia się nad aktywnym normalnym oknem Sobera, również nad jego
 ekranem startowym, gdy kursor jest w środku. Nie zmienia oryginalnego

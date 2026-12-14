@@ -12,6 +12,9 @@ from .library import draw_svg, path, dot, ring
 from .theme import mix
 
 ICONS = {
+    "close": path("M9 9L31 31M9 31L31 9",3),
+    "friends": '<circle cx="15" cy="12" r="7" stroke-width="3"/>' + path("M3 35Q3 23 15 23Q27 23 27 35M27 6Q38 12 27 18M30 23Q38 25 38 34",3),
+    "hop": path("M4 10H10Q15 10 20 20T30 30H36M30 24L36 30L30 36M4 30H10Q14 30 16 26M24 14Q27 10 31 10H36M30 4L36 10L30 16",3),
     "home": path("M4 17L20 4L36 17V35H25V23H15V35H4Z", 3),
     "aim": ring(13, 3) + path("M20 2V12M20 28V38M2 20H12M28 20H38",3) + dot(2),
     "search": '<circle cx="17" cy="17" r="12" stroke-width="3"/>' + path("M26 26L36 36", 3),

@@ -1,5 +1,12 @@
 # Zmiany w SoberPro
 
+## 2.1.3 · Quick Overlay
+
+- F9 otwiera panel gry. Esc zamyka panel. F8 nadal obsługuje celownik.
+- Wspólna przeglądarka, filtry liczby graczy, zmiana serwera i powrót na bieżący serwer.
+- Wyszukiwanie znajomych i lokalnych kontaktów z weryfikacją publicznego celu.
+- Zachowano GPU Manager i kontrolowany restart Sobera. Wersja do powrotu to 2.1.2.
+
 ## 2.1.2 · GPU Manager
 
 - Cztery tryby wyboru grafiki, zapis w konfiguracji v2 i diagnostyka na żądanie.

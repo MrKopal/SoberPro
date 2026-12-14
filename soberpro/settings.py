@@ -31,7 +31,7 @@ class Settings:
     offset_x: int = 0
     offset_y: int = 0
     shortcut: str = "F8"
-    quick_shortcut: str = "F9"  # Preserve the experimental preference on downgrade.
+    quick_shortcut: str = "F9"
     enabled: bool = True
     image: str = ""
     color: str = "#45ff65"
@@ -69,6 +69,8 @@ class Settings:
             result.gpu_mode = "system"
         if not re.fullmatch(PCI + r"/[0-9a-f]{4}:[0-9a-f]{4}", result.gpu_id):
             result.gpu_id = ""
+        if result.quick_shortcut.casefold() == result.shortcut.casefold():
+            result.quick_shortcut = ""
         if data.get("mode") == "Disabled":
             result.enabled = False
         if result.preset not in PRESETS and result.preset != "PNG":

@@ -1,5 +1,6 @@
 """One GUI-thread SQLite connection. Persist only observed time, never an open-ended row."""
 
+import json
 import sqlite3
 from itertools import pairwise
 from pathlib import Path
@@ -41,6 +42,23 @@ class Library:
                 PRAGMA user_version=1;
                 COMMIT;
             """)
+
+        self.db.execute("CREATE TABLE IF NOT EXISTS preferences(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+
+    def options(self, key):
+        row = self.db.execute("SELECT value FROM preferences WHERE key=?", (key,)).fetchone()
+        if row:
+            try:
+                data = json.loads(row[0])
+                if isinstance(data, dict):
+                    return data
+            except (ValueError, TypeError, RecursionError):
+                pass
+        return {}
+
+    def configure(self, key, options):
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO preferences VALUES (?,?)", (key, json.dumps(options)))
 
     def remember(self, game):
         with self.db:

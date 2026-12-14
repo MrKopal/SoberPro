@@ -76,7 +76,7 @@ def diagnose():
 def main():
     parser = argparse.ArgumentParser(description="SoberPro — Sober i celownik X11/XWayland")
     parser.add_argument("command", nargs="?", default="show",
-                        choices=("show", "launch", "toggle", "mode", "diagnose"))
+                        choices=("show", "quick", "launch", "toggle", "mode", "diagnose"))
     parser.add_argument("value", nargs="?", default="")
     args = parser.parse_args()
     if args.command == "show" and args.value:
@@ -104,7 +104,7 @@ def main():
         print(exc, file=sys.stderr)
         return 1
     # Control commands need no display connection and never activate settings.
-    if args.command in ("show", "launch"):
+    if args.command in ("show", "quick", "launch"):
         from PyQt6.QtWidgets import QApplication
         app = QApplication(["soberpro"])
     else:
@@ -112,7 +112,7 @@ def main():
     message = {"command": args.command, "value": args.value}
     if send_command(path, message):
         return 0
-    if args.command not in ("show", "launch"):
+    if args.command not in ("show", "quick", "launch"):
         print("SoberPro nie działa. Uruchom aplikację z menu.", file=sys.stderr)
         return 1
     lock = QLockFile(path + ".lock")
@@ -206,6 +206,9 @@ def main():
     def bind(text):
         try:
             if text:
+                from .x11 import parse_shortcut
+                if settings.quick_shortcut and parse_shortcut(settings.quick_shortcut)==parse_shortcut(text):
+                    raise ValueError("Skrót jest już przypisany do Quick Overlay.")
                 x11.bind(text)
             else:
                 x11.unbind()
@@ -282,6 +285,13 @@ def main():
     x11.failure.connect(failed)
     overlay.failure.connect(failed)
     bind(settings.shortcut)
+    if suite:
+        try:
+            from .quick import QuickController
+            suite.quick = QuickController(suite)
+        except Exception as exc:
+            logging.warning("event=quick_unavailable kind=%s",type(exc).__name__)
+            suite.notify("Skrót Quick Overlay jest niedostępny.")
     poll = QTimer()
     poll.setInterval(50)
 
@@ -308,6 +318,8 @@ def main():
                 games = x11.games(mapped_only=False)
                 window.update_windows(games)
             game = x11.active_game(selected)
+            if suite and suite.quick:
+                suite.quick.sync(game)
             if retry_at:
                 return
             rectangle = qt_game_rect(game, monitors, QGuiApplication.screens()) if game else None
@@ -339,6 +351,8 @@ def main():
             window.toggle()
         elif command == "mode" and value in ("enabled", "follow", "disabled"):
             window.assign("enabled", value != "disabled")
+        elif command == "quick" and suite and suite.quick:
+            suite.quick.toggle()
         elif command == "show":
             if window.isMinimized():
                 window.setWindowState(window.windowState() & ~Qt.WindowState.WindowMinimized)
@@ -414,7 +428,10 @@ def main():
     window.closeEvent = close_settings
     signal.signal(signal.SIGINT, lambda *_: app.quit())
     signal.signal(signal.SIGTERM, lambda *_: app.quit())
-    window.show()
+    if args.command == "quick" and suite and suite.quick:
+        QTimer.singleShot(0, suite.quick.toggle)
+    else:
+        window.show()
     if args.command == "launch":
         QTimer.singleShot(0, lambda: launcher.start(args.value))
     tick()

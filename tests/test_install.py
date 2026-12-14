@@ -30,9 +30,11 @@ class InstallationTests(unittest.TestCase):
             suite = binary.with_name("soberpro")
             self.assertTrue(os.access(suite, os.X_OK))
             self.assertTrue((data / "soberpro/app/soberpro/gpu.py").is_file())
+            for module in ("quick", "browser", "friends", "servers", "shortcuts"):
+                self.assertTrue((data / f"soberpro/app/soberpro/{module}.py").is_file())
             result = subprocess.run([suite, "diagnose"], env=env, text=True, capture_output=True,
                                     timeout=10, check=True)
-            self.assertEqual(json.loads(result.stdout)["application"], "2.1.2")
+            self.assertEqual(json.loads(result.stdout)["application"], "2.1.3")
             if shutil.which("shellcheck"):
                 subprocess.run(["shellcheck", binary, suite], check=True)
             desktop = data / "applications/soberpro.desktop"
@@ -53,9 +55,9 @@ class InstallationTests(unittest.TestCase):
             other.write_bytes(b"old")
             manifest = data / "soberpro/installation.json"
             doc = json.loads(manifest.read_bytes())
-            obsolete = data / "soberpro/app/soberpro/quick.py"
+            obsolete = data / "soberpro/app/soberpro/obsolete.py"
             obsolete.write_bytes(b"old")
-            modified = obsolete.with_name("friends.py")
+            modified = obsolete.with_name("edited.py")
             modified.write_bytes(b"edited")
             for path in (legacy, custom, other, obsolete, modified):
                 doc["files"][str(path)] = hashlib.sha256(b"old").hexdigest()

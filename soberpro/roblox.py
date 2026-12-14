@@ -103,8 +103,10 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def download(url):
-    request = Request(url, headers={"User-Agent": f"SoberPro/{__version__} (Linux)"})
+def download(url, body=None):
+    request = Request(url, data=body, headers={"User-Agent": f"SoberPro/{__version__} (Linux)"})
+    if body is not None:
+        request.add_header("Content-Type", "application/json")
     with build_opener(NoRedirect).open(request, timeout=6) as response:
         body = response.read(2_000_001)
         if len(body) > 2_000_000:
@@ -136,8 +138,14 @@ class Client:
         self.pending = {}
         self.pages = deque()
 
-    def request(self, url, ttl=90, binary=False, key=None, *, fresh=False, stop=None):
-        key = key or url
+    def request(self, url, ttl=90, binary=False, key=None, *, fresh=False, stop=None, body=None):
+        if body is not None and url not in (
+            "https://users.roblox.com/v1/users",
+            "https://users.roblox.com/v1/usernames/users",
+            "https://presence.roblox.com/v1/presence/users",
+        ):
+            raise ApiError("Nieobsługiwany adres API.")
+        key = key or ((url, body) if body is not None else url)
         if self.cancelled.is_set() or (stop and stop.is_set()):
             raise ApiError("Anulowano.")
         with self.lock:
@@ -150,7 +158,7 @@ class Client:
         if future is not None:
             return future.result()
         try:
-            result = self._request(url, ttl, binary, key, stop)
+            result = self._request(url, ttl, binary, key, stop, body)
             owner.set_result(result)
             return result
         except Exception as exc:
@@ -160,7 +168,7 @@ class Client:
             with self.lock:
                 del self.pending[key]
 
-    def _request(self, url, ttl, binary, key, stop):
+    def _request(self, url, ttl, binary, key, stop, body):
         host = urlsplit(url).hostname
         for attempt in range(3):
             if self.cancelled.is_set() or (stop and stop.is_set()):
@@ -177,7 +185,7 @@ class Client:
                         raise ApiError(f"Limit list serwerów. Odczekaj {wait} s.")
                     self.pages.append(now)
             try:
-                raw = self.fetch(url)
+                raw = self.fetch(url) if body is None else self.fetch(url, body)
                 value = raw if binary else json.loads(raw)
                 if not binary and not isinstance(value, dict):
                     raise ValueError
@@ -199,7 +207,7 @@ class Client:
                     with self.lock:
                         self.resume[host] = max(self.resume.get(host, 0),
                                                 time.monotonic() + max(seconds, 1))
-                    raise ApiError("Limit zapytań Roblox. Spróbuj później.") from None
+                    raise ApiError(f"Limit zapytań Roblox. Odczekaj {int(max(seconds, 1)) + 1} s.") from None
                 if exc.code == 404:
                     return {}
                 if exc.code < 500:
@@ -218,6 +226,10 @@ class Client:
             if attempt < 2:
                 (stop.wait if stop else self.sleep)(0.5 * 2**attempt + random.uniform(0, 0.2))
         raise ApiError("Brak połączenia z Roblox. Sprawdź sieć i spróbuj ponownie.")
+
+    def public_post(self, url, payload, ttl=0, *, stop=None):
+        body = json.dumps(payload).encode()
+        return self.request(url, ttl, body=body, fresh=not ttl, stop=stop)
 
     def image(self, url):
         if not artwork_url(url):
@@ -295,11 +307,11 @@ class Client:
             and artwork_url(item.get("imageUrl"))
         }
 
-    def servers(self, place, descending=False, cursor="", *, fresh=False, stop=None):
+    def servers(self, place, descending=False, cursor="", *, hide_full=True, fresh=False, stop=None):
         params = {
             "sortOrder": "Desc" if descending else "Asc",
             "limit": 50,
-            "excludeFullGames": "true",
+            "excludeFullGames": "true" if hide_full else "false",
         }
         if cursor:
             params["cursor"] = cursor
@@ -319,4 +331,6 @@ class Client:
             except (ValueError, KeyError, TypeError):
                 continue
         token = result.get("nextPageCursor")
-        return rows, token if isinstance(token, str) and len(token) < 4096 else ""
+        if token is not None and (not isinstance(token, str) or len(token) > 4096):
+            raise ApiError("Nieprawidłowy kursor następnej strony.")
+        return rows, token or ""

@@ -85,18 +85,18 @@ class SoberProTests(unittest.TestCase):
     def test_obsolete_results_and_expired_selection(self):
         with patch.object(self.s.work, "submit") as submit, patch.object(self.s, "play") as play:
             self.s.browse(GAME)
-            stop = self.s.browser.stop
+            stop = self.s.browser.scan.stop
             complete = submit.call_args.args[1]
             self.s.go(0)
             self.assertTrue(stop.is_set())
             complete((ROWS, "cursor"), "")
-            self.assertFalse(self.s.browser.servers)
+            self.assertFalse(self.s.browser.scan.rows)
             self.s.browse(GAME)
             submit.call_args.args[1]((ROWS, ""), "")
-            self.s.browser.loaded -= 21
-            self.s.browser.join(ROWS[0])
+            self.s.browser.scan.loaded[JOB] -= 21
+            self.s.browser.verify(ROWS[0])
             play.assert_not_called()
-            self.assertIn("Odśwież", self.s.browser.status.text())
+            self.assertIn("Odśwież", self.s.browser.detail.text())
 
     def test_search_favourite_and_real_join_button(self):
         self.s.api.discover = Mock(return_value=[GAME])
@@ -110,9 +110,10 @@ class SoberProTests(unittest.TestCase):
         self.assertEqual(self.s.store.favourites()[0]["place"], 101)
         self.s.browse(GAME)
         self.wait(self.s.work)
-        self.s.browser.forward.click()
+        self.s.browser.more.click()
         self.wait(self.s.work)
-        self.s.api.servers.assert_called_with(101, False, "cursor", fresh=False, stop=self.s.browser.stop)
+        self.s.api.servers.assert_called_with(101, False, "cursor", fresh=False, hide_full=True, stop=self.s.browser.scan.stop)
+        APP.processEvents()  # Qt queues visibility changes for newly inserted rows.
         target = next(
             b
             for b in self.s.browser.findChildren(QPushButton)
@@ -156,6 +157,24 @@ class SoberProTests(unittest.TestCase):
         self.s.observed((True, 0, None), "")
         self.s.go(6)
         self.assertEqual(len(self.s.store.history()), 2)
+
+    def test_exact_capacity_and_population_change(self):
+        self.s.api.servers = Mock(return_value=([Server(JOB, 2, 53), Server(OTHER, 5, 53)], ""))
+        self.s.browse(GAME)
+        self.wait(self.s.work)
+        b = self.s.browser
+        b.picks[2].click()
+        self.assertEqual(b.low.maximum(), 53)
+        self.assertEqual([x.job for x in b.eligible()], [JOB])
+        with patch.object(self.s, "play") as play:
+            self.s.api.servers.return_value = ([Server(JOB, 3, 53)], "")
+            b.random()
+            self.wait(self.s.work)
+            play.assert_not_called()
+            self.assertIn("zmienił", b.detail.text())
+        b.open(GAME)
+        self.wait(self.s.work)
+        self.assertEqual((b.filters().mode, b.filters().low), ("exact", 2))
 
     def test_occupancy_and_recent(self):
         self.assertEqual(filtered(ROWS, 0, set(), True), ROWS[::-1])

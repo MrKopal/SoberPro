@@ -1,4 +1,25 @@
-# Weryfikacja SoberPro 2.1.2
+# Weryfikacja SoberPro 2.1.3
+
+## Quick Overlay · 14 grudnia 2026
+
+Void glibc, Python 3.14.8, Qt 6.12.1, tryb offscreen. Z 117 testów
+115 przeszło, instalator zatrzymał się na próbie połączenia z ekranem X11,
+a test lokalnego połączenia Discord pominięto z powodu blokady gniazd.
+Oddzielne testy instalatora z zastąpioną kontrolą zależności przeszły.
+Cztery przypadki install.bats wykonano w Bash bez programu Bats. ShellCheck przeszedł.
+
+Sprawdzono sygnał skrótu F9, Esc, żądanie przywrócenia fokusu, wzory celownika,
+filtry, anulowanie, obsługę limitów i dokładne cele na kontrolowanych danych.
+Testy SessionManager obejmują zgodę, uruchomienie na zimno, blokadę duplikatów,
+zakończenie obu procesów oraz wybór GPU. Nie zmieniono launcher.py ani switching.py.
+
+Do sprawdzenia na komputerze z grą pozostają fizyczne F8 i F9, fokus po Esc
+w oknie i na pełnym ekranie, ruch celownika Sheriff w MM2, KDE, labwc/DMS,
+instalacja z XWayland oraz rzeczywiste użycie GTX 1650 przed i po zmianie serwera.
+Sprawdź też połączenie z publicznym serwerem dla dwóch graczy i znajomego.
+W tej sesji nie było sieci. Wcześniejsze próby anonimowego pobrania listy
+znajomych zwracały 403. Przy odmowie użyj lokalnych kontaktów. Brak danych
+o instancji powinien uniemożliwić dołączenie bez zamykania gry.
 
 ## Poprzednie wydanie 2.1.1
 
