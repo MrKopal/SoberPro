@@ -17,3 +17,4 @@ Na początku dostępna była tylko gałąź school-work. Brak opublikowanej wers
 - 2. Test odtworzył fałszywy sukces po pojawieniu się okna. Naprawiono rozpoznawanie miejsca bez ID serwera, zachowano oryginalne argv. Testy zimnego startu i blokady duplikatów przeszły. Test gry w toku.
 - 3. Sprawdzono anulowanie, duplikaty, utratę procesu, pidfd i ponowne dołączenie w testach. Wymagany jest PID nowego klienta. Zapamiętanie zgody jest opcjonalne. Trwa naprawa limitów API.
 - 4. Kandydat 2.1.1. 74 testy PASS na izolowanym KWin. Limit trzech odczytów stron na 60 s, współdzielenie pobrań, ręczna paginacja, odrzucanie starych wyników. Przed testem MM2 i nakładki. Instalacja i GitHub bez zmian.
+- 5. MM2 PASS dla dwóch dokładnych serwerów i startu miejsca. Nakładka widoczna po restarcie, ruch i F8 potwierdzone na Xvfb. Brak testu samej roli Sheriff. Wszystkie sesje testowe zamknięte. Następnie pełna regresja.
