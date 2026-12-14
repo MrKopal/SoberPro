@@ -136,6 +136,35 @@ class SwitchingTests(unittest.TestCase):
         self.assertEqual(self.finished, [False])
         self.spawn.assert_called_once()
 
+    def test_unavailable_job_then_retry_exact_target(self):
+        self.empty()
+        self.manager.start(URL, internal=True)
+        self.x.games.return_value = [Mock(xid=70)]
+        self.manager.verify()
+        self.manager.deadline = 1
+        self.manager.verify()
+        self.assertEqual(self.finished, [False])
+        self.child.poll.return_value = 0
+        self.manager.reap()
+        self.child.poll.return_value = None
+        self.empty()
+        self.manager.start(URL, internal=True)
+        self.x.games.return_value = [Mock(xid=71)]
+        self.manager.verify()
+        self.manager.observed(Visit(101, JOB), self.child.pid)
+        self.assertEqual(self.finished, [False, True])
+        self.assertEqual([c.args[0] for c in self.spawn.call_args_list],
+                         [["flatpak", *launch_arguments(URL)]] * 2)
+
+    def test_other_job_cannot_succeed(self):
+        self.empty()
+        self.manager.start(URL, internal=True)
+        self.x.games.return_value = [Mock(xid=70)]
+        self.manager.verify()
+        self.manager.observed(Visit(101, "22345678-0012-3456-7890-123456789abc"), self.child.pid)
+        self.assertEqual(self.finished, [False])
+        self.spawn.assert_called_once()
+
     def test_config_cannot_overlap_running_client(self):
         self.manager.start(config=True)
         self.assertEqual(self.finished, [False])
